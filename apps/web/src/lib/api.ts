@@ -66,6 +66,7 @@ export const commandCenterApi = {
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
   markInboxRead: (id: number) => request(`/inbox/${id}/read`, { method: 'PATCH' }),
+  sendInboxReply: (id: number, message: string) => request(`/inbox/${id}/reply`, { method: 'POST', body: json({ message }) }),
   drafts: (workspaceId: number) => request<ApiEnvelope<Draft[]>>(`/drafts?workspace_id=${workspaceId}`),
   createDraft: (input: { workspace_id: number; format: string; title: string; caption?: string }) => request<ApiEnvelope<Draft>>('/drafts', { method: 'POST', body: json(input) }),
   updateDraft: (id: number, input: Partial<Pick<Draft, 'format' | 'title' | 'caption' | 'status' | 'scheduled_at'>>) => request<ApiEnvelope<Draft>>(`/drafts/${id}`, { method: 'PATCH', body: json(input) }),
