@@ -10,7 +10,7 @@ const accounts:Account[]=[
 {id:'dimensi',name:'Dimensi Suara',handle:'@dimensisuara',initials:'DS',avatar:'https://i.pravatar.cc/120?img=44',followers:'18.420',following:'304',posts:'218',engagement:'5,16%'}
 ]
 const activePlatform=ref('instagram')
-const platforms=[{id:'instagram',label:'Instagram',icon:Instagram},{id:'tiktok',label:'TikTok',icon:Music2},{id:'facebook',label:'Facebook',icon:Facebook},{id:'youtube',label:'YouTube',icon:Youtube}]
+const platforms=[{id:'instagram',label:'Instagram',icon:Instagram,disabled:false},{id:'tiktok',label:'TikTok',icon:Music2,disabled:true},{id:'facebook',label:'Facebook',icon:Facebook,disabled:true},{id:'youtube',label:'YouTube',icon:Youtube,disabled:true}]
 const platformName=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.label??'Instagram')
 const platformIcon=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.icon??Instagram)
 const audienceLabel=computed(()=>activePlatform.value==='youtube'?'Subscriber':activePlatform.value==='facebook'?'Pengikut Halaman':'Pengikut')
@@ -24,7 +24,7 @@ const platformMetrics=computed(()=>{
  };
  return map[activePlatform.value]??map.instagram
 })
-function selectPlatform(id:string){activePlatform.value=id;activeNav.value='Dashboard';if(window.location.hash!=='#dashboard')window.location.hash='dashboard'}
+function selectPlatform(id:string){if(id!=='instagram')return;activePlatform.value='instagram';activeNav.value='Dashboard';if(window.location.hash!=='#dashboard')window.location.hash='dashboard'}
 const activeId=ref('dmasiv'), showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showNotifications=ref(false), activeNav=ref('Dashboard'), lastRefresh=ref('')
 const account=computed(()=>accounts.find(a=>a.id===activeId.value)??accounts[0])
 const comments=[
@@ -55,7 +55,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',syncHash))
   <button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
 <main class="ig-main">
-<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.label" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
+<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
 <div v-if="activeNav==='Dashboard'" class="ig-content">
 <section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / {{platformName.toUpperCase()}}</div><h1>Dashboard Command Center</h1><p>Monitoring, analisa, dan kelola performa serta interaksi {{platformName}} dalam satu tempat.</p></div></section>
 <section class="account-hero">
