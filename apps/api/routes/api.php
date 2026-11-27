@@ -1,8 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\InboxController;
+use App\Http\Controllers\Api\V1\InstagramOAuthController;
+use App\Http\Controllers\Api\V1\InstagramWebhookController;
+use App\Http\Controllers\Api\V1\ReplyTemplateController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
+use App\Http\Controllers\Api\V1\WorkspaceSettingController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -13,9 +19,27 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     });
 
+    Route::get('/integrations/instagram/callback', [InstagramOAuthController::class, 'callback'])->name('api.v1.instagram.callback');
+    Route::get('/webhooks/instagram', [InstagramWebhookController::class, 'verify'])->name('api.v1.instagram.webhook.verify');
+    Route::post('/webhooks/instagram', [InstagramWebhookController::class, 'receive'])->name('api.v1.instagram.webhook.receive');
+
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::delete('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
+
+        Route::get('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
+        Route::get('/inbox', [InboxController::class, 'index']);
+        Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
+        Route::get('/drafts', [DraftController::class, 'index']);
+        Route::post('/drafts', [DraftController::class, 'store']);
+        Route::patch('/drafts/{draft}', [DraftController::class, 'update']);
+        Route::delete('/drafts/{draft}', [DraftController::class, 'destroy']);
+        Route::get('/reply-templates', [ReplyTemplateController::class, 'index']);
+        Route::post('/reply-templates', [ReplyTemplateController::class, 'store']);
+        Route::patch('/reply-templates/{template}', [ReplyTemplateController::class, 'update']);
+        Route::delete('/reply-templates/{template}', [ReplyTemplateController::class, 'destroy']);
+        Route::get('/settings', [WorkspaceSettingController::class, 'index']);
+        Route::put('/settings', [WorkspaceSettingController::class, 'update']);
     });
 });
