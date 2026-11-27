@@ -91,8 +91,26 @@ function sendReply() {
             <article class="stat-card"><div class="stat-top"><span>Rata-rata respons</span><span class="stat-icon green"><CheckCheck :size="17" /></span></div><strong>12 <em>mnt</em></strong><small><b class="positive">↓ 3 menit</b> lebih cepat</small><div class="response-bars"><i v-for="n in 10" :key="n" :style="{height: (10 + ((n * 9) % 22)) + 'px'}"></i></div></article>
           </section>
           <div class="channel-overview-grid">
-            <InboxPreview title="Inbox Terbaru Instagram" subtitle="DM, komentar, dan mention Instagram" channel="instagram" :items="instagramInbox" @open="openConversation" />
-            <InboxPreview title="Inbox Terbaru WhatsApp" subtitle="Percakapan WhatsApp Business" channel="whatsapp" :items="whatsappInbox" @open="openConversation" />
+            <article class="panel inbox-preview">
+              <div class="panel-heading"><div><h2>Inbox Terbaru Instagram</h2><p>DM, komentar, dan mention Instagram</p></div><span class="inbox-count">{{ instagramInbox.length }}</span></div>
+              <div class="preview-list">
+                <button v-for="item in instagramInbox.slice(0, 3)" :key="item.id" class="conversation-row" @click="openConversation(item)">
+                  <div class="person-avatar" :class="item.color">{{ item.initials }}<span class="instagram"></span></div>
+                  <div class="conversation-copy"><div class="person-line"><strong>{{ item.name }}</strong><time>{{ item.time }}</time></div><div class="handle">{{ item.handle }}</div><p>{{ item.message }}</p><div class="conversation-meta"><span class="type-pill instagram">{{ item.type }}</span><span v-if="item.status === 'Belum dibalas'" class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{ item.unread }}</span>
+                </button>
+              </div>
+              <button class="text-action preview-action" @click="openChannel('instagram')">Buka inbox Instagram <ChevronRight :size="15" /></button>
+            </article>
+            <article class="panel inbox-preview">
+              <div class="panel-heading"><div><h2>Inbox Terbaru WhatsApp</h2><p>Percakapan WhatsApp Business</p></div><span class="inbox-count">{{ whatsappInbox.length }}</span></div>
+              <div class="preview-list">
+                <button v-for="item in whatsappInbox.slice(0, 3)" :key="item.id" class="conversation-row" @click="openConversation(item)">
+                  <div class="person-avatar" :class="item.color">{{ item.initials }}<span class="whatsapp"></span></div>
+                  <div class="conversation-copy"><div class="person-line"><strong>{{ item.name }}</strong><time>{{ item.time }}</time></div><div class="handle">{{ item.handle }}</div><p>{{ item.message }}</p><div class="conversation-meta"><span class="type-pill whatsapp">{{ item.type }}</span><span v-if="item.status === 'Belum dibalas'" class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{ item.unread }}</span>
+                </button>
+              </div>
+              <button class="text-action preview-action" @click="openChannel('whatsapp')">Buka inbox WhatsApp <ChevronRight :size="15" /></button>
+            </article>
           </div>
         </section>
 
@@ -125,25 +143,3 @@ function sendReply() {
     </main>
   </div>
 </template>
-
-<script lang="ts">
-import { defineComponent, h } from 'vue'
-import { Instagram, MessageCircle, ChevronRight } from 'lucide-vue-next'
-export default defineComponent({
-  components: { InboxPreview: defineComponent({
-    props: { title: String, subtitle: String, channel: String, items: { type: Array, required: true } },
-    emits: ['open'],
-    setup(props, { emit }) {
-      return () => h('article', { class: 'panel inbox-preview' }, [
-        h('div', { class: 'panel-heading' }, [h('div', [h('h2', props.title), h('p', props.subtitle)]), h('span', { class: 'inbox-count' }, String((props.items as InboxItem[]).length))]),
-        h('div', { class: 'preview-list' }, (props.items as InboxItem[]).slice(0, 3).map(item => h('button', { class: 'conversation-row', onClick: () => emit('open', item) }, [
-          h('div', { class: ['person-avatar', item.color] }, [item.initials, h('span', { class: item.channel })]),
-          h('div', { class: 'conversation-copy' }, [h('div', { class: 'person-line' }, [h('strong', item.name), h('time', item.time)]), h('div', { class: 'handle' }, item.handle), h('p', item.message), h('div', { class: 'conversation-meta' }, [h('span', { class: ['type-pill', item.channel] }, item.type), ...(item.status === 'Belum dibalas' ? [h('span', { class: 'unanswered-pill' }, 'Belum dibalas')] : [])])]),
-          ...(item.unread ? [h('span', { class: 'unread-badge' }, String(item.unread))] : [])
-        ]))),
-        h('button', { class: 'text-action preview-action', onClick: () => emit('open', (props.items as InboxItem[])[0]) }, ['Buka inbox ', h(ChevronRight, { size: 15 })])
-      ])
-    }
-  }) }
-})
-</script>
