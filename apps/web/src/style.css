@@ -239,3 +239,24 @@ h1{font-size:30px}
  .unanswered-grid .person-line strong{font-size:12px}
  .unanswered-grid .conversation-copy p{font-size:12px}
 }
+
+/* Top channel switcher */
+.channel-nav{display:flex;align-items:center;gap:7px;margin-left:auto;margin-right:24px}
+.channel-nav button{display:flex;align-items:center;gap:9px;padding:10px 15px;border:1px solid #26344b;border-radius:9px;background:#0a101b;color:#9eacc2;font-size:13px;font-weight:700;transition:.18s ease}
+.channel-nav button span{font-size:11px;padding:3px 7px;border-radius:6px;background:#1b2638;color:#aebbd0}
+.channel-nav button:hover{border-color:#4b6390;color:#fff;background:#101a2b}
+.channel-nav button.active{color:#f1d8ff;border-color:#a344c4;background:linear-gradient(135deg,#32133f,#171126);box-shadow:0 0 18px #d946ef24,inset 0 0 16px #d946ef0c}
+.channel-nav button.active:first-child{border-color:#b04bcb}
+.channel-nav button:nth-child(2).active{color:#c5fff0;border-color:#159b89;background:linear-gradient(135deg,#0b3935,#0b1b20);box-shadow:0 0 18px #14b8a624,inset 0 0 16px #14b8a60c}
+.channel-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.channel-inbox-grid{grid-template-columns:minmax(0,1fr)}
+.channel-inbox-grid .inbox-preview{max-width:none}
+.channel-inbox-grid .preview-list{max-height:560px}
+.channel-inbox-grid .conversation-row{padding:16px 13px}
+.channel-inbox-grid .person-avatar{width:42px;height:42px;font-size:12px}
+.channel-inbox-grid .person-line strong{font-size:13px}
+.channel-inbox-grid .person-line time,.channel-inbox-grid .handle{font-size:12px}
+.channel-inbox-grid .conversation-copy p{font-size:13px}
+.channel-inbox-grid .type-pill,.channel-inbox-grid .unanswered-pill{font-size:10px}
+@media(max-width:900px){.topbar{flex-wrap:wrap;height:auto;min-height:66px;padding-top:10px!important;padding-bottom:10px!important;gap:12px}.channel-nav{order:3;width:100%;margin:0}.channel-nav button{flex:1;justify-content:center}.top-actions{margin-left:auto}.channel-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.channel-nav button{font-size:12px;padding:9px 8px}.channel-nav button svg{width:15px}.channel-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
