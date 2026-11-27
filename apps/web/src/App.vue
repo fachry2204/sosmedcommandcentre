@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import SectionPage from './SectionPage.vue'
 import { Instagram, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
 type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
 const accounts:Account[]=[
@@ -35,7 +36,7 @@ function openSection(label:string){activeNav.value=label}
 </aside>
 <main class="ig-main">
 <header class="ig-topbar"><div class="mobile-brand"><Instagram :size="20"/> Instagram Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
-<div class="ig-content">
+<div v-if="activeNav==='Dashboard'" class="ig-content">
 <section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / INSTAGRAM</div><h1>Dashboard Command Center</h1><p>Monitoring, analisa, dan kelola interaksi Instagram Anda dalam satu tempat.</p></div></section>
 <section class="account-hero">
   <div class="account-select-area"><button class="account-current" @click="showAccounts=!showAccounts"><div class="insta-app-icon"><Instagram :size="32"/></div><img :src="account.avatar" class="hero-avatar"/><div class="hero-name"><strong>{{account.handle}} <span class="verified">✓</span></strong><small>{{account.name}}</small><em>Creator · Official Account</em></div><ChevronDown class="account-chevron" :size="18"/></button>
@@ -67,6 +68,7 @@ function openSection(label:string){activeNav.value=label}
 </div>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center · D'MASIV</span><span><i></i> Data simulasi · Belum terhubung ke Instagram API</span></footer>
 </div>
+<SectionPage v-else :section="activeNav"/>
 </main>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun Instagram</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
 </div>
