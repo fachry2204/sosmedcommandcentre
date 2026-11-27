@@ -27,7 +27,8 @@ const inbox=ref<InboxItem[]>([
 {id:15,channel:'instagram',accountId:'dimensi',name:'Studio Kecil',handle:'@studiokecil',initials:'SK',color:'amber',message:'Bagaimana syarat menjadi publisher?',time:'6 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'}
 ])
 const unanswered=computed(()=>inbox.value.filter(x=>x.status==='Belum dibalas'))
-const instagramAccounts=[{id:'soundfresh',label:'@soundfresh.id',name:'Soundfresh ID'},{id:'dimensi',label:'@dimensisuara',name:'Dimensi Suara'}]\nconst instagramInbox=computed(()=>unanswered.value.filter(x=>x.channel==='instagram' && x.accountId===selectedInstagramAccount.value))
+const instagramAccounts=[{id:'soundfresh',label:'@soundfresh.id',name:'Soundfresh ID'},{id:'dimensi',label:'@dimensisuara',name:'Dimensi Suara'}]
+const instagramInbox=computed(()=>unanswered.value.filter(x=>x.channel==='instagram' && x.accountId===selectedInstagramAccount.value))
 const whatsappInbox=computed(()=>unanswered.value.filter(x=>x.channel==='whatsapp'))
 const selected=computed(()=>inbox.value.find(x=>x.id===selectedId.value)??null)
 const activeInbox=computed(()=>activeChannel.value==='instagram'?instagramInbox.value:whatsappInbox.value)
