@@ -18,9 +18,8 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, pdo_sqlite, sqlite3, bcmath, curl, dom, fileinfo, openssl, tokenizer, xml
           coverage: none
-      - uses: ramsey/composer-install@v3
-        with:
-          working-directory: apps/api
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env
       - run: php artisan key:generate
       - run: php artisan test
