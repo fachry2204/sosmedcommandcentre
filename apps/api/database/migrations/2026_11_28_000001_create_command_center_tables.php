@@ -106,17 +106,51 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('provider', 40);
-            $table->string('provider_user_id');
-            $table->string('username')->nullable();
+            $table->string('external_account_id');
             $table->string('display_name')->nullable();
-            $table->text('access_token_encrypted');
+            $table->string('username')->nullable();
+            $table->text('token_ciphertext');
             $table->timestamp('token_expires_at')->nullable();
             $table->json('scopes')->nullable();
             $table->json('metadata')->nullable();
             $table->string('status', 30)->default('connected');
             $table->timestamps();
-            $table->unique(['workspace_id', 'provider', 'provider_user_id'], 'channel_accounts_workspace_provider_uid_unique');
+            $table->unique(['workspace_id', 'provider', 'external_account_id'], 'channel_accounts_workspace_provider_uid_unique');
             $table->index(['workspace_id', 'provider', 'status']);
+        });
+
+        Schema::create('conversations', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('channel_account_id')->constrained()->cascadeOnDelete();
+            $table->string('provider', 40);
+            $table->string('external_conversation_id');
+            $table->string('contact_name')->nullable();
+            $table->string('contact_handle')->nullable();
+            $table->string('contact_external_id')->nullable();
+            $table->string('status', 30)->default('open');
+            $table->timestamp('last_message_at')->nullable();
+            $table->unsignedInteger('unread_count')->default(0);
+            $table->json('metadata')->nullable();
+            $table->timestamps();
+            $table->unique(['channel_account_id', 'external_conversation_id'], 'conversations_account_external_unique');
+            $table->index(['workspace_id', 'status', 'last_message_at']);
+        });
+
+        Schema::create('interactions', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('conversation_id')->constrained()->cascadeOnDelete();
+            $table->string('provider_message_id')->nullable();
+            $table->string('type', 30);
+            $table->string('direction', 20);
+            $table->text('body')->nullable();
+            $table->timestamp('occurred_at')->nullable();
+            $table->string('reply_to_external_id')->nullable();
+            $table->boolean('is_answered')->default(false);
+            $table->json('metadata')->nullable();
+            $table->timestamps();
+            $table->index(['conversation_id', 'occurred_at']);
+            $table->index(['type', 'direction', 'is_answered']);
         });
 
         Schema::create('inbox_items', function (Blueprint $table): void {
@@ -189,7 +223,7 @@ return new class extends Migration {
 
     public function down(): void
     {
-        foreach (['provider_webhook_events', 'workspace_settings', 'reply_templates', 'content_drafts', 'inbox_items', 'channel_accounts', 'workspace_user', 'workspaces', 'personal_access_tokens', 'failed_jobs', 'job_batches', 'jobs', 'cache_locks', 'cache', 'sessions', 'password_reset_tokens', 'users'] as $table) {
+        foreach (['provider_webhook_events', 'workspace_settings', 'reply_templates', 'content_drafts', 'inbox_items', 'interactions', 'conversations', 'channel_accounts', 'workspace_user', 'workspaces', 'personal_access_tokens', 'failed_jobs', 'job_batches', 'jobs', 'cache_locks', 'cache', 'sessions', 'password_reset_tokens', 'users'] as $table) {
             Schema::dropIfExists($table);
         }
     }
