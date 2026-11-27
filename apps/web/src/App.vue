@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Activity, Bell, CheckCheck, ChevronDown, Command, Instagram, MessageCircle, Search, Send, ShieldCheck, X } from 'lucide-vue-next'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { Activity, Bell, CheckCheck, ChevronDown, Command, Instagram, MessageCircle, Search, Send, ShieldCheck, X, Maximize2, Minimize2 } from 'lucide-vue-next'
 type Channel = 'instagram' | 'whatsapp'
 type InboxItem = { id:number; channel:Channel; name:string; handle:string; initials:string; color:string; message:string; time:string; unread:number; type:string; post?:string; status:'Belum dibalas'|'Menunggu'|'Selesai' }
 const showNotifications=ref(false), showReply=ref(false), selectedId=ref<number|null>(null), reply=ref('')
+const isFullscreen=ref(false)
+function syncFullscreen(){isFullscreen.value=!!document.fullscreenElement}
+async function toggleFullscreen(){try{if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen()}catch(e){console.error(e)}}
+onMounted(()=>document.addEventListener('fullscreenchange',syncFullscreen))
+onBeforeUnmount(()=>document.removeEventListener('fullscreenchange',syncFullscreen))
 const inbox=ref<InboxItem[]>([
 {id:1,channel:'instagram',name:'Nadia Putri',handle:'@nadiaputri',initials:'NP',color:'rose',message:'Kak, untuk harga paket distribusi musiknya berapa ya?',time:'2 mnt',unread:2,type:'DM Instagram',post:'DM masuk',status:'Belum dibalas'},
 {id:2,channel:'whatsapp',name:'Rizky Ramadhan',handle:'+62 812-****-2041',initials:'RR',color:'green',message:'Siap kak, saya kirim file audionya malam ini.',time:'8 mnt',unread:1,type:'WhatsApp',status:'Belum dibalas'},
@@ -32,7 +37,7 @@ function sendReply(){if(!reply.value.trim()||!selected.value)return;selected.val
 <template>
 <div class="app-shell no-sidebar">
 <main class="main-content">
-<header class="topbar"><div class="brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div><div class="top-actions"><div class="system-status"><span class="online-dot"></span> Semua sistem normal</div><button class="icon-button" aria-label="Notifikasi" @click="showNotifications=!showNotifications"><Bell :size="18"/></button><div v-if="showNotifications" class="notification-popover"><strong>Notifikasi</strong><p>Ada interaksi yang perlu ditinjau.</p></div></div></header>
+<header class="topbar"><div class="brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div><div class="top-actions"><div class="system-status"><span class="online-dot"></span> Semua sistem normal</div><button class="icon-button fullscreen-button" aria-label="Fullscreen" @click="toggleFullscreen"><Minimize2 v-if="isFullscreen" :size="18"/><Maximize2 v-else :size="18"/></button><button class="icon-button" aria-label="Notifikasi" @click="showNotifications=!showNotifications"><Bell :size="18"/></button><div v-if="showNotifications" class="notification-popover"><strong>Notifikasi</strong><p>Ada interaksi yang perlu ditinjau.</p></div></div></header>
 <div class="page-wrap">
 <section class="page-heading"><div><div class="eyebrow">JUMAT, 27 NOVEMBER 2026</div><h1>Social Inbox Command Center <span>✦</span></h1><p>Pantau dan balas semua pesan yang masih menunggu respons.</p></div><div class="date-filter"><Activity :size="14"/> {{ unanswered.length }} pesan belum dibalas</div></section>
 <section class="stats-grid">
@@ -42,7 +47,7 @@ function sendReply(){if(!reply.value.trim()||!selected.value)return;selected.val
 <article class="stat-card"><div class="stat-top"><span>Status respons</span><span class="stat-icon blue"><CheckCheck :size="17"/></span></div><strong>Aktif</strong><small>Mode balas manual dengan persetujuan</small></article>
 </section>
 <section class="unanswered-grid">
-<article class="panel inbox-preview"><div class="panel-heading"><div><h2>Pesan Belum Dibalas · Semua</h2><p>Gabungan semua channel · {{ unanswered.length }} pesan</p></div><span class="inbox-count">{{ unanswered.length }}</span></div><div class="preview-list"><button v-for="item in unanswered" :key="item.id" class="conversation-row" @click="openReply(item)"><div class="person-avatar" :class="item.color">{{item.initials}}<span :class="item.channel"></span></div><div class="conversation-copy"><div class="person-line"><strong>{{item.name}}</strong><time>{{item.time}}</time></div><div class="handle">{{item.handle}}</div><p>{{item.message}}</p><div class="conversation-meta"><span :class="['type-pill',item.channel]">{{item.type}}</span><span class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{item.unread}}</span></button></div></article>
+
 <article class="panel inbox-preview"><div class="panel-heading"><div><h2>Pesan Belum Dibalas · Instagram</h2><p>DM, komentar, dan mention · {{instagramInbox.length}} pesan</p></div><span class="inbox-count">{{instagramInbox.length}}</span></div><div class="preview-list"><button v-for="item in instagramInbox" :key="item.id" class="conversation-row" @click="openReply(item)"><div class="person-avatar" :class="item.color">{{item.initials}}<span class="instagram"></span></div><div class="conversation-copy"><div class="person-line"><strong>{{item.name}}</strong><time>{{item.time}}</time></div><div class="handle">{{item.handle}}</div><p>{{item.message}}</p><div class="conversation-meta"><span class="type-pill instagram">{{item.type}}</span><span class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{item.unread}}</span></button></div></article>
 <article class="panel inbox-preview"><div class="panel-heading"><div><h2>Pesan Belum Dibalas · WhatsApp</h2><p>Percakapan WhatsApp · {{whatsappInbox.length}} pesan</p></div><span class="inbox-count">{{whatsappInbox.length}}</span></div><div class="preview-list"><button v-for="item in whatsappInbox" :key="item.id" class="conversation-row" @click="openReply(item)"><div class="person-avatar" :class="item.color">{{item.initials}}<span class="whatsapp"></span></div><div class="conversation-copy"><div class="person-line"><strong>{{item.name}}</strong><time>{{item.time}}</time></div><div class="handle">{{item.handle}}</div><p>{{item.message}}</p><div class="conversation-meta"><span class="type-pill whatsapp">{{item.type}}</span><span class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{item.unread}}</span></button></div></article>
 </section>
