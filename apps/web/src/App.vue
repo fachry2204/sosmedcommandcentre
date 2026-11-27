@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import SectionPage from './SectionPage.vue'
-import { Instagram, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
+import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
 type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
 const accounts:Account[]=[
 {id:'dmasiv',name:"D'MASIV",handle:'@dmasiv',initials:'DM',avatar:'https://i.pravatar.cc/120?img=12',followers:'1.284.520',following:'842',posts:'2.416',engagement:'5,82%'},
@@ -9,6 +9,10 @@ const accounts:Account[]=[
 {id:'soundfresh',name:'Soundfresh.ID',handle:'@soundfresh.id',initials:'SF',avatar:'https://i.pravatar.cc/120?img=47',followers:'42.860',following:'512',posts:'386',engagement:'6,24%'},
 {id:'dimensi',name:'Dimensi Suara',handle:'@dimensisuara',initials:'DS',avatar:'https://i.pravatar.cc/120?img=44',followers:'18.420',following:'304',posts:'218',engagement:'5,16%'}
 ]
+const activePlatform=ref('instagram')
+const platforms=[{id:'instagram',label:'Instagram',icon:Instagram},{id:'tiktok',label:'TikTok',icon:Music2},{id:'facebook',label:'Facebook',icon:Facebook},{id:'youtube',label:'YouTube',icon:Youtube}]
+const platformName=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.label??'Instagram')
+function selectPlatform(id:string){activePlatform.value=id;activeNav.value='Dashboard';if(window.location.hash!=='#dashboard')window.location.hash='dashboard'}
 const activeId=ref('dmasiv'), showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showNotifications=ref(false), activeNav=ref('Dashboard'), lastRefresh=ref('')
 const account=computed(()=>accounts.find(a=>a.id===activeId.value)??accounts[0])
 const comments=[
@@ -32,16 +36,16 @@ onUnmounted(()=>window.removeEventListener('hashchange',syncHash))
 <template>
 <div class="ig-dashboard">
 <aside class="ig-sidebar">
-  <div class="ig-brand"><div class="ig-logo"><Instagram :size="30"/></div><div><strong>Instagram<br/>Command Center</strong><small>Analisa · Interaksi · Pertumbuhan</small></div></div>
+  <div class="ig-brand"><div class="ig-logo"><Instagram :size="30"/></div><div><strong>{{platformName}}<br/>Command Center</strong><small>Analisa · Interaksi · Pertumbuhan</small></div></div>
   <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge">{{item.badge}}</b></button></nav>
   <div class="sidebar-wave"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="M0 64 C45 5 60 100 112 56 S190 12 230 48 S270 68 300 20" fill="none" stroke="#ff7a18" stroke-width="2"/><path d="M0 77 C45 25 70 110 120 70 S200 35 245 65 S280 76 300 42" fill="none" stroke="#ffad33" stroke-width="1.5"/></svg></div>
   <div class="ig-account-mini"><img :src="account.avatar"/><div><strong>{{account.handle}}</strong><small>{{account.name}}</small><span><i></i> Terhubung (simulasi)</span></div></div>
   <button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
 <main class="ig-main">
-<header class="ig-topbar"><div class="mobile-brand"><Instagram :size="20"/> Instagram Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
+<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.label" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><div class="mobile-brand"><Instagram :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
 <div v-if="activeNav==='Dashboard'" class="ig-content">
-<section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / INSTAGRAM</div><h1>Dashboard Command Center</h1><p>Monitoring, analisa, dan kelola interaksi Instagram Anda dalam satu tempat.</p></div></section>
+<section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / {{platformName.toUpperCase()}}</div><h1>Dashboard Command Center</h1><p>Monitoring, analisa, dan kelola interaksi Instagram Anda dalam satu tempat.</p></div></section>
 <section class="account-hero">
   <div class="account-select-area"><button class="account-current" @click="showAccounts=!showAccounts"><div class="insta-app-icon"><Instagram :size="32"/></div><img :src="account.avatar" class="hero-avatar"/><div class="hero-name"><strong>{{account.handle}} <span class="verified">✓</span></strong><small>{{account.name}}</small><em>Creator · Official Account</em></div><ChevronDown class="account-chevron" :size="18"/></button>
   <div v-if="showAccounts" class="account-dropdown"><div class="dropdown-title">Pilih akun Instagram</div><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId" :size="17"/></button><button class="add-account" @click="showAccounts=false;openSection('Pengaturan')"><Plus :size="16"/> Tambah akun Instagram</button></div></div>
@@ -72,7 +76,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',syncHash))
 </div>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center · D'MASIV</span><span><i></i> Data simulasi · Belum terhubung ke Instagram API</span></footer>
 </div>
-<SectionPage v-else :section="activeNav"/>
+<SectionPage v-else :section="activeNav" :platform="activePlatform"/>
 </main>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun Instagram</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
 </div>
