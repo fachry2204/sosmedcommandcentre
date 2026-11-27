@@ -108,3 +108,19 @@ h1 span{font-size:17px;color:#f17b59}
 @media(max-width:1100px){.sidebar{width:220px}.page-wrap{padding:27px 22px}.topbar{padding:0 22px}.content-grid{grid-template-columns:1fr}.detail-panel{min-height:430px}}
 @media(max-width:760px){.sidebar{width:62px;padding:20px 9px 12px}.brand{padding:0 4px 25px}.brand>div:last-child,.workspace-switch,.nav-label,.sidebar nav button:not(.active),.sidebar nav button span,.sidebar-bottom .connected-card,.settings-button,.profile>div:nth-child(2),.profile>svg{display:none}.sidebar nav button{justify-content:center;padding:0;font-size:0}.sidebar nav button svg{width:19px;height:19px}.channel-label{display:block;font-size:0;margin-top:25px}.channel-label:after{content:'INBOX';font-size:7px}.sidebar-bottom{display:flex;justify-content:center}.profile{border:0;padding:0}.profile-avatar{width:34px;height:34px}.topbar{height:56px;padding:0 14px}.system-status{display:none}.page-wrap{padding:24px 13px}.page-heading{align-items:flex-start;gap:12px}.page-heading h1{font-size:20px}.page-heading p{font-size:10px;line-height:1.5;max-width:260px}.date-filter{font-size:9px;white-space:nowrap;padding:8px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat-card{min-height:126px;padding:13px}.stat-card>strong{font-size:24px}.sparkline,.response-bars{opacity:.45}.content-grid{grid-template-columns:minmax(0,1fr);gap:12px}.panel-heading{padding:0 14px}.inbox-tabs{padding-left:10px;gap:1px}.inbox-tabs button{padding:7px 6px;font-size:9px}.conversation-list{padding:0 6px}.detail-panel{min-height:430px}.footer{font-size:8px;flex-direction:column}.breadcrumb{font-size:10px}}
 @media(max-width:390px){.page-heading{display:block}.date-filter{margin-top:13px}.stats-grid{gap:7px}.stat-card>small{font-size:8px}.top-actions{gap:8px}}
+
+/* Separate channel inbox cards and dedicated channel pages */
+.channel-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+.inbox-preview{padding:18px 0 10px;min-width:0}
+.inbox-count{display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 7px;border-radius:7px;background:#2a2b32;color:#d8d8df;font-size:10px}
+.preview-list{padding:9px 9px 0}
+.preview-list .conversation-row{border-radius:8px}
+.preview-action{margin:7px 17px 0;padding:7px 0}
+.channel-heading-pill{display:flex;align-items:center;gap:7px;border:1px solid #383941;border-radius:8px;padding:9px 12px;font-size:10px}
+.channel-heading-pill.instagram{color:#e7a3c2;background:#3b2936;border-color:#513448}
+.channel-heading-pill.whatsapp{color:#8dd6aa;background:#20382e;border-color:#2d4b3b}
+.channel-inbox-layout{grid-template-columns:minmax(300px,.88fr) minmax(380px,1.12fr)}
+.channel-inbox-layout .inbox-panel{padding-top:18px}
+.channel-inbox-layout .search-box{margin-top:15px}
+.simple-page .placeholder-panel{padding:28px;color:#a1a2ab;font-size:12px;margin-top:20px}
+@media(max-width:900px){.channel-overview-grid{grid-template-columns:1fr}.channel-inbox-layout{grid-template-columns:1fr}.channel-inbox-layout .detail-panel{min-height:420px}}
