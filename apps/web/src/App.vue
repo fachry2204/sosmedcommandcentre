@@ -2,32 +2,32 @@
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { Activity, Bell, CheckCheck, ChevronDown, Command, Instagram, MessageCircle, Search, Send, ShieldCheck, X, Maximize2, Minimize2 } from 'lucide-vue-next'
 type Channel = 'instagram' | 'whatsapp'
-type InboxItem = { id:number; channel:Channel; name:string; handle:string; initials:string; color:string; message:string; time:string; unread:number; type:string; post?:string; status:'Belum dibalas'|'Menunggu'|'Selesai' }
+type InboxItem = { id:number; channel:Channel; accountId?:string; name:string; handle:string; initials:string; color:string; message:string; time:string; unread:number; type:string; post?:string; status:'Belum dibalas'|'Menunggu'|'Selesai' }
 const showNotifications=ref(false), showReply=ref(false), selectedId=ref<number|null>(null), reply=ref('')
-const isFullscreen=ref(false), activeChannel=ref<Channel>('instagram')
+const isFullscreen=ref(false), activeChannel=ref<Channel>('instagram'), selectedInstagramAccount=ref('soundfresh')
 function syncFullscreen(){isFullscreen.value=!!document.fullscreenElement}
 async function toggleFullscreen(){try{if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen()}catch(e){console.error(e)}}
 onMounted(()=>document.addEventListener('fullscreenchange',syncFullscreen))
 onBeforeUnmount(()=>document.removeEventListener('fullscreenchange',syncFullscreen))
 const inbox=ref<InboxItem[]>([
-{id:1,channel:'instagram',name:'Nadia Putri',handle:'@nadiaputri',initials:'NP',color:'rose',message:'Kak, untuk harga paket distribusi musiknya berapa ya?',time:'2 mnt',unread:2,type:'DM Instagram',post:'DM masuk',status:'Belum dibalas'},
+{id:1,channel:'instagram',accountId:'soundfresh',name:'Nadia Putri',handle:'@nadiaputri',initials:'NP',color:'rose',message:'Kak, untuk harga paket distribusi musiknya berapa ya?',time:'2 mnt',unread:2,type:'DM Instagram',post:'DM masuk',status:'Belum dibalas'},
 {id:2,channel:'whatsapp',name:'Rizky Ramadhan',handle:'+62 812-****-2041',initials:'RR',color:'green',message:'Siap kak, saya kirim file audionya malam ini.',time:'8 mnt',unread:1,type:'WhatsApp',status:'Belum dibalas'},
-{id:3,channel:'instagram',name:'Musik Indie ID',handle:'@musikindie.id',initials:'MI',color:'violet',message:'Boleh minta informasi program Artist Support?',time:'21 mnt',unread:0,type:'DM Instagram',post:'Artist Support 2026',status:'Belum dibalas'},
+{id:3,channel:'instagram',accountId:'dimensi',name:'Musik Indie ID',handle:'@musikindie.id',initials:'MI',color:'violet',message:'Boleh minta informasi program Artist Support?',time:'21 mnt',unread:0,type:'DM Instagram',post:'Artist Support 2026',status:'Belum dibalas'},
 {id:4,channel:'whatsapp',name:'Dimas Saputra',handle:'+62 857-****-9912',initials:'DS',color:'blue',message:'Apakah katalog saya sudah masuk proses review?',time:'35 mnt',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:5,channel:'instagram',name:'Aulia Rahma',handle:'@aulia.rh',initials:'AR',color:'amber',message:'Boleh repost karya saya di story?',time:'42 mnt',unread:0,type:'Mention',post:'Story mention',status:'Belum dibalas'},
+{id:5,channel:'instagram',accountId:'soundfresh',name:'Aulia Rahma',handle:'@aulia.rh',initials:'AR',color:'amber',message:'Boleh repost karya saya di story?',time:'42 mnt',unread:0,type:'Mention',post:'Story mention',status:'Belum dibalas'},
 {id:6,channel:'whatsapp',name:'Fajar Maulana',handle:'+62 813-****-1120',initials:'FM',color:'violet',message:'Saya ingin bertanya soal pembagian royalti.',time:'50 mnt',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:7,channel:'instagram',name:'Ruang Nada',handle:'@ruang.nada',initials:'RN',color:'green',message:'Kapan pendaftaran label dibuka kembali?',time:'1 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'},
+{id:7,channel:'instagram',accountId:'dimensi',name:'Ruang Nada',handle:'@ruang.nada',initials:'RN',color:'green',message:'Kapan pendaftaran label dibuka kembali?',time:'1 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'},
 {id:8,channel:'whatsapp',name:'Salsa Kirana',handle:'+62 878-****-3301',initials:'SK',color:'rose',message:'File artwork sudah saya kirim, mohon dicek.',time:'1 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:9,channel:'instagram',name:'Indie Jakarta',handle:'@indiejkt',initials:'IJ',color:'blue',message:'Ada biaya untuk pitching playlist?',time:'2 jam',unread:0,type:'Komentar',post:'Postingan pitching',status:'Belum dibalas'},
+{id:9,channel:'instagram',accountId:'soundfresh',name:'Indie Jakarta',handle:'@indiejkt',initials:'IJ',color:'blue',message:'Ada biaya untuk pitching playlist?',time:'2 jam',unread:0,type:'Komentar',post:'Postingan pitching',status:'Belum dibalas'},
 {id:10,channel:'whatsapp',name:'Bima Pratama',handle:'+62 812-****-7742',initials:'BP',color:'amber',message:'Bagaimana cara memperbarui data artis?',time:'2 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:11,channel:'instagram',name:'Laras Musik',handle:'@larasmusik',initials:'LM',color:'rose',message:'Apakah menerima single untuk distribusi?',time:'3 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'},
+{id:11,channel:'instagram',accountId:'dimensi',name:'Laras Musik',handle:'@larasmusik',initials:'LM',color:'rose',message:'Apakah menerima single untuk distribusi?',time:'3 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'},
 {id:12,channel:'whatsapp',name:'Andi Wijaya',handle:'+62 857-****-4408',initials:'AW',color:'green',message:'Saya belum menerima email konfirmasi.',time:'3 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:13,channel:'instagram',name:'Nada Selatan',handle:'@nadaselatan',initials:'NS',color:'violet',message:'Terima kasih, saya tertarik bergabung.',time:'4 jam',unread:0,type:'Komentar',post:'Program kemitraan',status:'Belum dibalas'},
+{id:13,channel:'instagram',accountId:'soundfresh',name:'Nada Selatan',handle:'@nadaselatan',initials:'NS',color:'violet',message:'Terima kasih, saya tertarik bergabung.',time:'4 jam',unread:0,type:'Komentar',post:'Program kemitraan',status:'Belum dibalas'},
 {id:14,channel:'whatsapp',name:'Citra Amelia',handle:'+62 813-****-9012',initials:'CA',color:'blue',message:'Bisa dibantu cek status rilis lagu saya?',time:'5 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:15,channel:'instagram',name:'Studio Kecil',handle:'@studiokecil',initials:'SK',color:'amber',message:'Bagaimana syarat menjadi publisher?',time:'6 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'}
+{id:15,channel:'instagram',accountId:'dimensi',name:'Studio Kecil',handle:'@studiokecil',initials:'SK',color:'amber',message:'Bagaimana syarat menjadi publisher?',time:'6 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'}
 ])
 const unanswered=computed(()=>inbox.value.filter(x=>x.status==='Belum dibalas'))
-const instagramInbox=computed(()=>unanswered.value.filter(x=>x.channel==='instagram'))
+const instagramAccounts=[{id:'soundfresh',label:'@soundfresh.id',name:'Soundfresh ID'},{id:'dimensi',label:'@dimensisuara',name:'Dimensi Suara'}]\nconst instagramInbox=computed(()=>unanswered.value.filter(x=>x.channel==='instagram' && x.accountId===selectedInstagramAccount.value))
 const whatsappInbox=computed(()=>unanswered.value.filter(x=>x.channel==='whatsapp'))
 const selected=computed(()=>inbox.value.find(x=>x.id===selectedId.value)??null)
 const activeInbox=computed(()=>activeChannel.value==='instagram'?instagramInbox.value:whatsappInbox.value)
@@ -44,6 +44,7 @@ function sendReply(){if(!reply.value.trim()||!selected.value)return;selected.val
 <header class="topbar"><div class="brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div><nav class="channel-nav" aria-label="Pilih channel"><button :class="{active:activeChannel==='instagram'}" @click="activeChannel='instagram'"><Instagram :size="17"/> Instagram <span>{{instagramInbox.length}}</span></button><button :class="{active:activeChannel==='whatsapp'}" @click="activeChannel='whatsapp'"><MessageCircle :size="17"/> WhatsApp <span>{{whatsappInbox.length}}</span></button></nav><div class="top-actions"><div class="system-status"><span class="online-dot"></span> Semua sistem normal</div><button class="icon-button fullscreen-button" aria-label="Fullscreen" @click="toggleFullscreen"><Minimize2 v-if="isFullscreen" :size="18"/><Maximize2 v-else :size="18"/></button><button class="icon-button" aria-label="Notifikasi" @click="showNotifications=!showNotifications"><Bell :size="18"/></button><div v-if="showNotifications" class="notification-popover"><strong>Notifikasi</strong><p>Ada interaksi yang perlu ditinjau.</p></div></div></header>
 <div class="page-wrap">
 <section class="page-heading"><div><div class="eyebrow">SOCIAL CHANNEL / {{activeLabel.toUpperCase()}}</div><h1>{{activeLabel}} Command Center <span>✦</span></h1><p v-if="activeChannel==='instagram'">Kelola DM, komentar, dan mention Instagram dalam satu tempat.</p><p v-else>Kelola percakapan WhatsApp dalam satu tempat.</p></div><div class="date-filter"><Activity :size="14"/> {{activeInbox.length}} pesan belum dibalas</div></section>
+<div v-if="activeChannel==='instagram'" class="account-picker"><div><span class="eyebrow">INSTAGRAM WORKSPACE</span><strong>Pilih akun Instagram</strong></div><label class="account-select-wrap"><Instagram :size="17"/><select v-model="selectedInstagramAccount"><option v-for="account in instagramAccounts" :key="account.id" :value="account.id">{{account.label}} · {{account.name}}</option></select><ChevronDown :size="15"/></label></div>
 <section class="stats-grid channel-stats">
 <article class="stat-card"><div class="stat-top"><span>Belum dibalas</span><span class="stat-icon purple"><MessageCircle :size="17"/></span></div><strong>{{activeInbox.length}}</strong><small>Pesan menunggu respons</small></article>
 <article v-for="item in activeTypeCounts" :key="item.type" class="stat-card"><div class="stat-top"><span>{{item.type}}</span><span class="stat-icon orange"><Instagram v-if="activeChannel==='instagram'"/><MessageCircle v-else/></span></div><strong>{{item.count}}</strong><small>Data contoh</small></article>
