@@ -34,4 +34,4 @@ The Vercel project currently deploys the Vue frontend only. The Laravel API must
 
 ## Local development
 
-See [Local development](docs/LOCAL_DEVELOPMENT.md), [Architecture](docs/ARCHITECTURE.md), and [Product scope](docs/PRODUCT_SCOPE.md).
+See [Local development](docs/LOCAL_DEVELOPMENT.md), [Plesk deployment](docs/PLESK_DEPLOYMENT.md), [Architecture](docs/ARCHITECTURE.md), and [Product scope](docs/PRODUCT_SCOPE.md).
