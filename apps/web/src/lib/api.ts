@@ -1,0 +1,81 @@
+const env = import.meta.env as ImportMetaEnv
+const API_BASE_URL = (env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '')
+const TOKEN_KEY = 'scc_access_token'
+
+export type ApiEnvelope<T> = { data: T }
+export type Workspace = { id: number; name: string; slug: string; role: string }
+export type Draft = { id: number; workspace_id: number; format: string; title: string; caption: string | null; status: string; scheduled_at: string | null }
+export type ReplyTemplate = { id: number; workspace_id: number; name: string; body: string }
+export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null }
+
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number, public readonly payload?: unknown) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+export function setApiToken(token: string | null): void {
+  if (typeof window === 'undefined') return
+  if (token) window.sessionStorage.setItem(TOKEN_KEY, token)
+  else window.sessionStorage.removeItem(TOKEN_KEY)
+}
+
+export function getApiToken(): string | null {
+  if (typeof window === 'undefined') return null
+  return window.sessionStorage.getItem(TOKEN_KEY)
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  const token = getApiToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) {
+    const message = payload?.message || payload?.errors?.email?.[0] || `API request failed (${response.status})`
+    throw new ApiError(message, response.status, payload)
+  }
+  return payload as T
+}
+
+const json = (value: unknown) => JSON.stringify(value)
+
+export const commandCenterApi = {
+  health: () => request<{ status: string; service: string }>('/health'),
+  register: async (input: { name: string; email: string; password: string; password_confirmation: string; workspace_name: string }) => {
+    const result = await request<ApiEnvelope<{ token: string; user: unknown; workspace: Workspace }>>('/auth/register', { method: 'POST', body: json(input) })
+    setApiToken(result.data.token)
+    return result.data
+  },
+  login: async (email: string, password: string) => {
+    const result = await request<ApiEnvelope<{ token: string; user: unknown }>>('/auth/login', { method: 'POST', body: json({ email, password }) })
+    setApiToken(result.data.token)
+    return result.data
+  },
+  logout: async () => {
+    try { await request('/auth/logout', { method: 'DELETE' }) } finally { setApiToken(null) }
+  },
+  me: () => request<ApiEnvelope<{ user: unknown; workspaces: Workspace[] }>>('/auth/me'),
+  workspaces: () => request<ApiEnvelope<Workspace[]>>('/workspaces'),
+  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean } = {}) => {
+    const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
+    return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
+  },
+  markInboxRead: (id: number) => request(`/inbox/${id}/read`, { method: 'PATCH' }),
+  drafts: (workspaceId: number) => request<ApiEnvelope<Draft[]>>(`/drafts?workspace_id=${workspaceId}`),
+  createDraft: (input: { workspace_id: number; format: string; title: string; caption?: string }) => request<ApiEnvelope<Draft>>('/drafts', { method: 'POST', body: json(input) }),
+  updateDraft: (id: number, input: Partial<Pick<Draft, 'format' | 'title' | 'caption' | 'status' | 'scheduled_at'>>) => request<ApiEnvelope<Draft>>(`/drafts/${id}`, { method: 'PATCH', body: json(input) }),
+  deleteDraft: (id: number) => request(`/drafts/${id}`, { method: 'DELETE' }),
+  templates: (workspaceId: number) => request<ApiEnvelope<ReplyTemplate[]>>(`/reply-templates?workspace_id=${workspaceId}`),
+  createTemplate: (input: { workspace_id: number; name: string; body: string }) => request<ApiEnvelope<ReplyTemplate>>('/reply-templates', { method: 'POST', body: json(input) }),
+  updateSettings: (workspaceId: number, settings: Record<string, unknown>) => request('/settings', { method: 'PUT', body: json({ workspace_id: workspaceId, settings }) }),
+  settings: (workspaceId: number) => request<ApiEnvelope<Record<string, unknown>>>(`/settings?workspace_id=${workspaceId}`),
+  instagramAuthorizationUrl: async (workspaceId: number) => {
+    const result = await request<ApiEnvelope<{ authorization_url: string }>>('/integrations/instagram/redirect', { method: 'POST', body: json({ workspace_id: workspaceId }) })
+    return result.data.authorization_url
+  },
+}
