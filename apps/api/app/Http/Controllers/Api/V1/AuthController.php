@@ -15,6 +15,8 @@ final class AuthController
 {
     public function register(Request $request): JsonResponse
     {
+        abort_unless(config('app.allow_registration'), 403, 'Registrasi publik sedang dinonaktifkan.');
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
