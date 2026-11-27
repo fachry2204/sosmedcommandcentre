@@ -29,7 +29,7 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
 
-        Route::get('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
+        Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);
         Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
         Route::post('/inbox/{item}/reply', [InstagramReplyController::class, 'send']);
