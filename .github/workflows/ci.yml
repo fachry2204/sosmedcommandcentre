@@ -16,7 +16,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_sqlite, sqlite3, bcmath, curl, dom, fileinfo, openssl, tokenizer, xml
+          extensions: mbstring, pdo_mysql, pdo_sqlite, sqlite3, bcmath, curl, dom, fileinfo, openssl, tokenizer, xml
           coverage: none
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
