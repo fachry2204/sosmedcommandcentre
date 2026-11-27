@@ -27,18 +27,7 @@ final class ChannelAccount extends Model
         ];
     }
 
-    public function workspace(): BelongsTo
-    {
-        return $this->belongsTo(Workspace::class);
-    }
-
-    public function conversations(): HasMany
-    {
-        return $this->hasMany(Conversation::class);
-    }
-
-    public function inboxItems(): HasMany
-    {
-        return $this->hasMany(InboxItem::class);
-    }
+    public function workspace(): BelongsTo { return $this->belongsTo(Workspace::class); }
+    public function conversations(): HasMany { return $this->hasMany(Conversation::class); }
+    public function inboxItems(): HasMany { return $this->hasMany(InboxItem::class); }
 }
