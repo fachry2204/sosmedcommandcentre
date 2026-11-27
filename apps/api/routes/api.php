@@ -28,6 +28,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::delete('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
+        Route::get('/channels', [ChannelAccountController::class, 'index']);
+        Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);
