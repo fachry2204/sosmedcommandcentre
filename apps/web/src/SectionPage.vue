@@ -13,7 +13,16 @@ const platformProfile=computed(()=>{
  return profiles[props.platform??'instagram']??profiles.instagram
 })
 const titleMap:Record<string,string>={'Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
-const subtitleMap:Record<string,string>={'Inbox':'Kelola komentar dan pesan masuk dari akun Instagram D\'MASIV.','Analisa Akun':'Pantau {{platformProfile.reach.toLowerCase()}}, {{platformProfile.views.toLowerCase()}}, dan {{platformProfile.engagement.toLowerCase()}}.','Konten & Performa':'Kelola publikasi dan evaluasi performa konten D\'MASIV.','Audiens':'Kenali karakteristik, demografi, dan waktu aktif {{platformProfile.audience.toLowerCase()}}.','Pertumbuhan':'Pantau {{platformProfile.growth.toLowerCase()}} dan target komunitas Masivers.','Laporan & Ekspor':'Buat dan unduh laporan performa {{platformName}}.','Automasi & Respon':'Atur automasi {{platformProfile.inbox.toLowerCase()}} dan alur moderasi.','Pengaturan':'Kelola koneksi {{platformProfile.identity.toLowerCase()}}, notifikasi, dan preferensi workspace.'}
+const subtitleMap=computed(()=>({
+ Inbox:`Kelola ${platformProfile.value.inbox.toLowerCase()} dari ${platformName.value} D'MASIV.`,
+ 'Analisa Akun':`Pantau ${platformProfile.value.reach.toLowerCase()}, ${platformProfile.value.views.toLowerCase()}, dan ${platformProfile.value.engagement.toLowerCase()}.`,
+ 'Konten & Performa':`Kelola ${platformProfile.value.content.toLowerCase()} dan evaluasi performa D'MASIV.`,
+ Audiens:`Kenali karakteristik, demografi, dan waktu aktif ${platformProfile.value.audience.toLowerCase()}.`,
+ Pertumbuhan:`Pantau ${platformProfile.value.growth.toLowerCase()} dan target komunitas Masivers.`,
+ 'Laporan & Ekspor':`Buat dan unduh laporan performa ${platformName.value}.`,
+ 'Automasi & Respon':`Atur automasi ${platformProfile.value.inbox.toLowerCase()} dan alur moderasi.`,
+ Pengaturan:`Kelola koneksi ${platformProfile.value.identity.toLowerCase()}, notifikasi, dan preferensi workspace.`
+}))
 const tab=ref('Komentar'), search=ref(''), selected=ref(0), reply=ref(''), sent=ref(false), period=ref('7 hari'), dateFrom=ref('2026-11-20'), dateTo=ref('2026-11-26'), showFilter=ref(false), reportReady=ref(false)
 const contentFilter=ref('Semua Konten'), showCreateModal=ref(false), draftTitle=ref(''), draftType=ref('Reels'), detailPost=ref<any>(null), feedback=ref(''), showDateEditor=ref(false), settingsSection=ref('Akun Instagram'), showTemplateModal=ref(false), templateName=ref(''), templateText=ref('')
 const comments=ref([
