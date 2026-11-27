@@ -17,7 +17,9 @@ final class InstagramWebhookController
         $token = $request->query('hub_verify_token', $request->query('hub.verify_token'));
         $challenge = $request->query('hub_challenge', $request->query('hub.challenge'));
 
-        abort_unless($mode === 'subscribe' && is_string($token) && hash_equals((string) config('services.meta.webhook_verify_token'), $token), 403);
+        $expectedToken = (string) config('services.meta.webhook_verify_token');
+        abort_if($expectedToken === '', 503, 'Webhook verify token belum dikonfigurasi.');
+        abort_unless($mode === 'subscribe' && is_string($token) && hash_equals($expectedToken, $token), 403);
         return response((string) $challenge, 200)->header('Content-Type', 'text/plain');
     }
 
