@@ -42,9 +42,27 @@ function closeReply(){showReply.value=false;selectedId.value=null;reply.value=''
 function sendReply(){if(!reply.value.trim()||!selected.value)return;selected.value.message=reply.value.trim();selected.value.time='Baru saja';selected.value.status='Menunggu';selected.value.unread=0;closeReply()}
 </script>
 <template>
-<div class="app-shell no-sidebar">
+<div class="app-shell has-sidebar">
+<aside class="sidebar">
+  <div class="sidebar-brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div>
+  <div class="workspace-switch"><div class="workspace-avatar">SF</div><div class="workspace-copy"><strong>Soundfresh Workspace</strong><small>Social media team</small></div><ChevronDown :size="16"/></div>
+  <div class="nav-label">WORKSPACE</div>
+  <nav class="sidebar-nav">
+    <button :class="{active:activeChannel==='instagram'}" @click="activeChannel='instagram'"><Instagram :size="18"/> Instagram <span class="nav-count pink">{{instagramInbox.length}}</span></button>
+    <button :class="{active:activeChannel==='whatsapp'}" @click="activeChannel='whatsapp'"><MessageCircle :size="18"/> WhatsApp <span class="nav-count green">{{whatsappInbox.length}}</span></button>
+  </nav>
+  <div class="nav-label channel-label">TOOLS</div>
+  <nav class="sidebar-nav">
+    <button class="sidebar-static"><Activity :size="18"/> Aktivitas</button>
+    <button class="sidebar-static"><Bell :size="18"/> Notifikasi</button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="connected-card"><i class="online-dot"></i><div><strong>Mode preview</strong><small>Integrasi akun belum aktif</small></div><ShieldCheck :size="16"/></div>
+    <div class="profile"><div class="profile-avatar">AB</div><div><strong>Admin Workspace</strong><small>Administrator</small></div><ChevronDown :size="15"/></div>
+  </div>
+</aside>
 <main class="main-content">
-<header class="topbar"><div class="brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div><nav class="channel-nav" aria-label="Pilih channel"><button :class="{active:activeChannel==='instagram'}" @click="activeChannel='instagram'"><Instagram :size="17"/> Instagram <span>{{instagramInbox.length}}</span></button><button :class="{active:activeChannel==='whatsapp'}" @click="activeChannel='whatsapp'"><MessageCircle :size="17"/> WhatsApp <span>{{whatsappInbox.length}}</span></button></nav><div class="top-actions"><div class="system-status"><span class="online-dot"></span> Semua sistem normal</div><button class="icon-button fullscreen-button" aria-label="Fullscreen" @click="toggleFullscreen"><Minimize2 v-if="isFullscreen" :size="18"/><Maximize2 v-else :size="18"/></button><button class="icon-button" aria-label="Notifikasi" @click="showNotifications=!showNotifications"><Bell :size="18"/></button><div v-if="showNotifications" class="notification-popover"><strong>Notifikasi</strong><p>Ada interaksi yang perlu ditinjau.</p></div></div></header>
+<header class="topbar"><div class="brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div><div class="top-actions"><div class="system-status"><span class="online-dot"></span> Semua sistem normal</div><button class="icon-button fullscreen-button" aria-label="Fullscreen" @click="toggleFullscreen"><Minimize2 v-if="isFullscreen" :size="18"/><Maximize2 v-else :size="18"/></button><button class="icon-button" aria-label="Notifikasi" @click="showNotifications=!showNotifications"><Bell :size="18"/></button><div v-if="showNotifications" class="notification-popover"><strong>Notifikasi</strong><p>Ada interaksi yang perlu ditinjau.</p></div></div></header>
 <div class="page-wrap">
 <section class="page-heading"><div><div class="eyebrow">SOCIAL CHANNEL / {{activeLabel.toUpperCase()}}</div><h1>{{activeLabel}} Command Center <span>✦</span></h1><p v-if="activeChannel==='instagram'">Kelola DM, komentar, dan mention Instagram dalam satu tempat.</p><p v-else>Kelola percakapan WhatsApp dalam satu tempat.</p></div><div class="date-filter"><Activity :size="14"/> {{activeInbox.length}} pesan belum dibalas</div></section>
 <div v-if="activeChannel==='instagram'" class="account-picker"><div class="account-picker-heading"><span class="eyebrow">INSTAGRAM WORKSPACE</span><strong>Pilih akun Instagram</strong><small>Inbox akan mengikuti akun yang dipilih</small></div><div class="account-menu-wrap"><button class="selected-account-card" :aria-expanded="showAccountMenu" @click="showAccountMenu=!showAccountMenu"><img :src="selectedAccount.avatar" :alt="selectedAccount.name" class="account-avatar"/><span class="account-identity"><strong>{{selectedAccount.name}}</strong><small>{{selectedAccount.label}}</small></span><span class="account-live-dot"></span><ChevronDown :class="{rotated:showAccountMenu}" :size="18"/></button><div v-if="showAccountMenu" class="account-options"><button v-for="account in instagramAccounts" :key="account.id" class="account-option" :class="{chosen:account.id===selectedInstagramAccount}" @click="chooseInstagramAccount(account.id)"><img :src="account.avatar" :alt="account.name" class="account-avatar"/><span class="account-identity"><strong>{{account.name}}</strong><small>{{account.label}}</small></span><CheckCheck v-if="account.id===selectedInstagramAccount" :size="17"/></button><div class="account-menu-note">Akun contoh · koneksi Instagram belum aktif</div></div></div></div>
