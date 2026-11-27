@@ -6,7 +6,8 @@ export type ApiEnvelope<T> = { data: T }
 export type Workspace = { id: number; name: string; slug: string; role: string }
 export type Draft = { id: number; workspace_id: number; format: string; title: string; caption: string | null; status: string; scheduled_at: string | null }
 export type ReplyTemplate = { id: number; workspace_id: number; name: string; body: string }
-export type ChannelAccount = { id: number; workspace_id: number; provider: string; external_account_id: string; display_name: string | null; username: string | null; status: string; token_expires_at: string | null }\nexport type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null }
+export type ChannelAccount = { id: number; workspace_id: number; provider: string; external_account_id: string; display_name: string | null; username: string | null; status: string; token_expires_at: string | null }
+export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly payload?: unknown) {
