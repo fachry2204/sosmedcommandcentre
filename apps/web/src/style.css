@@ -189,3 +189,53 @@ body,.app-shell{background:#05070d}
 .brand-mark{box-shadow:0 0 20px #ff704b70}
 .unanswered-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:760px){.unanswered-grid{grid-template-columns:1fr}}
+
+/* Readability pass: larger typography and clearer contrast */
+body{font-size:15px}
+.topbar .brand strong{font-size:14px;letter-spacing:1.2px}
+.topbar .brand small{font-size:10px;letter-spacing:2.2px}
+.system-status{font-size:12px}
+.page-wrap{padding-top:38px}
+.eyebrow{font-size:11px;letter-spacing:1.8px}
+h1{font-size:30px}
+.page-heading p{font-size:14px;line-height:1.55}
+.date-filter{font-size:12px;padding:11px 14px}
+.stat-card{min-height:150px;padding:19px 20px}
+.stat-top{font-size:13px}
+.stat-icon{width:34px;height:34px}
+.stat-card>strong{font-size:34px}
+.stat-card>small{font-size:11px;line-height:1.5}
+.unanswered-grid .panel-heading{padding:0 17px}
+.unanswered-grid .panel-heading h2{font-size:15px;line-height:1.45}
+.unanswered-grid .panel-heading p{font-size:12px;line-height:1.5}
+.inbox-count{font-size:12px;min-width:29px;height:29px}
+.unanswered-grid .preview-list{max-height:530px}
+.unanswered-grid .conversation-row{padding:14px 9px;gap:11px}
+.unanswered-grid .person-avatar{width:38px;height:38px;font-size:11px}
+.unanswered-grid .person-line strong{font-size:12px}
+.unanswered-grid .person-line time{font-size:11px}
+.unanswered-grid .handle{font-size:11px}
+.unanswered-grid .conversation-copy p{font-size:12px;line-height:1.55;margin:8px 0}
+.unanswered-grid .type-pill,.unanswered-grid .unanswered-pill{font-size:10px;padding:4px 7px}
+.unanswered-grid .unread-badge{width:20px;height:20px;font-size:11px}
+.footer{font-size:11px}
+.modal-header h2{font-size:20px}
+.modal-header p,.modal-message .handle{font-size:12px}
+.modal-message p{font-size:14px}
+.reply-tools{font-size:12px}
+.reply-modal .reply-area textarea{font-size:14px;line-height:1.6}
+.reply-modal .reply-bottom>span{font-size:10px}
+.reply-modal .reply-bottom button{font-size:12px}
+@media(max-width:760px){
+ .page-wrap{padding:26px 14px}
+ h1{font-size:24px}
+ .page-heading p{font-size:13px}
+ .stat-card{min-height:138px;padding:15px}
+ .stat-top{font-size:12px}
+ .stat-card>strong{font-size:30px}
+ .stat-card>small{font-size:10px}
+ .unanswered-grid .preview-list{max-height:390px}
+ .unanswered-grid .panel-heading h2{font-size:14px}
+ .unanswered-grid .person-line strong{font-size:12px}
+ .unanswered-grid .conversation-copy p{font-size:12px}
+}
