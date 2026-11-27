@@ -29,7 +29,7 @@ const filteredDms=computed(()=>dms.value.filter(c=>(tab.value==='Belum Dibaca'?c
 const activeComment=computed(()=>filteredComments.value[selected.value]??filteredComments.value[0])
 const activeDm=computed(()=>dms.value[selected.value]??dms.value[0])
 const automations=ref([{name:'Sapaan DM otomatis',desc:'Kirim pesan sambutan saat seseorang mengirim DM pertama kali.',enabled:true},{name:'Balasan komentar keyword',desc:'Balas komentar yang mengandung kata tertentu secara otomatis.',enabled:true},{name:'Filter komentar spam',desc:'Sembunyikan komentar berisi tautan dan kata terlarang.',enabled:false},{name:'Notifikasi komentar prioritas',desc:'Tandai komentar dari akun komunitas dan partner.',enabled:true}])
-const settings=ref({push:true,email:false,weekly:true,security:true,timezone:'Asia/Jakarta'})
+const settings=ref<Record<string,boolean>>({push:true,email:false,weekly:true,security:true})
 const reportTypes=ref(['Ringkasan akun','Performa konten','Insight audiens'])
 function markAll(){comments.value.forEach(x=>x.unread=false);dms.value.forEach(x=>x.unread=false)}
 function sendReply(){if(!reply.value.trim())return;sent.value=true;reply.value=''}
