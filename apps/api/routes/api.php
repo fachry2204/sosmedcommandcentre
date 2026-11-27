@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
+use App\Http\Controllers\Api\V1\InstagramReplyController;
 use App\Http\Controllers\Api\V1\InstagramWebhookController;
 use App\Http\Controllers\Api\V1\ReplyTemplateController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
@@ -31,6 +32,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);
         Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
+        Route::post('/inbox/{item}/reply', [InstagramReplyController::class, 'send']);
         Route::get('/drafts', [DraftController::class, 'index']);
         Route::post('/drafts', [DraftController::class, 'store']);
         Route::patch('/drafts/{draft}', [DraftController::class, 'update']);
