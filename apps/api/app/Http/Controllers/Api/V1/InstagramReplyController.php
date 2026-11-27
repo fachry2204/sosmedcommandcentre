@@ -31,6 +31,7 @@ final class InstagramReplyController
         $token = $account->token_ciphertext;
 
         if ($item->type === 'comment') {
+            abort_if(!empty($item->context['parent_id']), 422, 'Balasan komentar bertingkat belum didukung; pilih komentar utama.');
             $response = Http::asForm()->post("https://graph.instagram.com/{$version}/{$item->provider_item_id}/replies", [
                 'message' => $data['message'],
                 'access_token' => $token,
