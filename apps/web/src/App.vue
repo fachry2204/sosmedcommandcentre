@@ -1,80 +1,73 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { Activity, Bell, CheckCheck, ChevronDown, Command, Instagram, MessageCircle, Search, Send, ShieldCheck, X, Maximize2, Minimize2 } from 'lucide-vue-next'
-type Channel = 'instagram' | 'whatsapp'
-type InboxItem = { id:number; channel:Channel; accountId?:string; name:string; handle:string; initials:string; color:string; message:string; time:string; unread:number; type:string; post?:string; status:'Belum dibalas'|'Menunggu'|'Selesai' }
-const showNotifications=ref(false), showReply=ref(false), selectedId=ref<number|null>(null), reply=ref('')
-const isFullscreen=ref(false), activeChannel=ref<Channel>('instagram'), selectedInstagramAccount=ref('soundfresh'), showAccountMenu=ref(false)
-function syncFullscreen(){isFullscreen.value=!!document.fullscreenElement}
-async function toggleFullscreen(){try{if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen()}catch(e){console.error(e)}}
-onMounted(()=>document.addEventListener('fullscreenchange',syncFullscreen))
-onBeforeUnmount(()=>document.removeEventListener('fullscreenchange',syncFullscreen))
-const inbox=ref<InboxItem[]>([
-{id:1,channel:'instagram',accountId:'soundfresh',name:'Nadia Putri',handle:'@nadiaputri',initials:'NP',color:'rose',message:'Kak, untuk harga paket distribusi musiknya berapa ya?',time:'2 mnt',unread:2,type:'DM Instagram',post:'DM masuk',status:'Belum dibalas'},
-{id:2,channel:'whatsapp',name:'Rizky Ramadhan',handle:'+62 812-****-2041',initials:'RR',color:'green',message:'Siap kak, saya kirim file audionya malam ini.',time:'8 mnt',unread:1,type:'WhatsApp',status:'Belum dibalas'},
-{id:3,channel:'instagram',accountId:'dimensi',name:'Musik Indie ID',handle:'@musikindie.id',initials:'MI',color:'violet',message:'Boleh minta informasi program Artist Support?',time:'21 mnt',unread:0,type:'DM Instagram',post:'Artist Support 2026',status:'Belum dibalas'},
-{id:4,channel:'whatsapp',name:'Dimas Saputra',handle:'+62 857-****-9912',initials:'DS',color:'blue',message:'Apakah katalog saya sudah masuk proses review?',time:'35 mnt',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:5,channel:'instagram',accountId:'soundfresh',name:'Aulia Rahma',handle:'@aulia.rh',initials:'AR',color:'amber',message:'Boleh repost karya saya di story?',time:'42 mnt',unread:0,type:'Mention',post:'Story mention',status:'Belum dibalas'},
-{id:6,channel:'whatsapp',name:'Fajar Maulana',handle:'+62 813-****-1120',initials:'FM',color:'violet',message:'Saya ingin bertanya soal pembagian royalti.',time:'50 mnt',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:7,channel:'instagram',accountId:'dimensi',name:'Ruang Nada',handle:'@ruang.nada',initials:'RN',color:'green',message:'Kapan pendaftaran label dibuka kembali?',time:'1 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'},
-{id:8,channel:'whatsapp',name:'Salsa Kirana',handle:'+62 878-****-3301',initials:'SK',color:'rose',message:'File artwork sudah saya kirim, mohon dicek.',time:'1 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:9,channel:'instagram',accountId:'soundfresh',name:'Indie Jakarta',handle:'@indiejkt',initials:'IJ',color:'blue',message:'Ada biaya untuk pitching playlist?',time:'2 jam',unread:0,type:'Komentar',post:'Postingan pitching',status:'Belum dibalas'},
-{id:10,channel:'whatsapp',name:'Bima Pratama',handle:'+62 812-****-7742',initials:'BP',color:'amber',message:'Bagaimana cara memperbarui data artis?',time:'2 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:11,channel:'instagram',accountId:'dimensi',name:'Laras Musik',handle:'@larasmusik',initials:'LM',color:'rose',message:'Apakah menerima single untuk distribusi?',time:'3 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'},
-{id:12,channel:'whatsapp',name:'Andi Wijaya',handle:'+62 857-****-4408',initials:'AW',color:'green',message:'Saya belum menerima email konfirmasi.',time:'3 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:13,channel:'instagram',accountId:'soundfresh',name:'Nada Selatan',handle:'@nadaselatan',initials:'NS',color:'violet',message:'Terima kasih, saya tertarik bergabung.',time:'4 jam',unread:0,type:'Komentar',post:'Program kemitraan',status:'Belum dibalas'},
-{id:14,channel:'whatsapp',name:'Citra Amelia',handle:'+62 813-****-9012',initials:'CA',color:'blue',message:'Bisa dibantu cek status rilis lagu saya?',time:'5 jam',unread:0,type:'WhatsApp',status:'Belum dibalas'},
-{id:15,channel:'instagram',accountId:'dimensi',name:'Studio Kecil',handle:'@studiokecil',initials:'SK',color:'amber',message:'Bagaimana syarat menjadi publisher?',time:'6 jam',unread:0,type:'DM Instagram',status:'Belum dibalas'}
-])
-const unanswered=computed(()=>inbox.value.filter(x=>x.status==='Belum dibalas'))
-const instagramAccounts=[{id:'soundfresh',label:'@soundfresh.id',name:'Soundfresh ID',avatar:'https://i.pravatar.cc/120?img=47',initials:'SF'},{id:'dimensi',label:'@dimensisuara',name:'Dimensi Suara',avatar:'https://i.pravatar.cc/120?img=44',initials:'DS'}]
-const selectedAccount=computed(()=>instagramAccounts.find(account=>account.id===selectedInstagramAccount.value)??instagramAccounts[0])
-function chooseInstagramAccount(id:string){selectedInstagramAccount.value=id;showAccountMenu.value=false}
-const instagramInbox=computed(()=>unanswered.value.filter(x=>x.channel==='instagram' && x.accountId===selectedInstagramAccount.value))
-const whatsappInbox=computed(()=>unanswered.value.filter(x=>x.channel==='whatsapp'))
-const selected=computed(()=>inbox.value.find(x=>x.id===selectedId.value)??null)
-const activeInbox=computed(()=>activeChannel.value==='instagram'?instagramInbox.value:whatsappInbox.value)
-const activeLabel=computed(()=>activeChannel.value==='instagram'?'Instagram':'WhatsApp')
-const activeTypes=computed(()=>activeChannel.value==='instagram'?['DM Instagram','Komentar','Mention']:['WhatsApp'])
-const activeTypeCounts=computed(()=>activeTypes.value.map(type=>({type,count:activeInbox.value.filter(item=>item.type===type).length})))
-function openReply(item:InboxItem){selectedId.value=item.id;reply.value='';showReply.value=true}
-function closeReply(){showReply.value=false;selectedId.value=null;reply.value=''}
-function sendReply(){if(!reply.value.trim()||!selected.value)return;selected.value.message=reply.value.trim();selected.value.time='Baru saja';selected.value.status='Menunggu';selected.value.unread=0;closeReply()}
+import { computed, ref } from 'vue'
+import { Instagram, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
+type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
+const accounts:Account[]=[
+{id:'dmasiv',name:"D'MASIV",handle:'@dmasiv',initials:'DM',avatar:'https://i.pravatar.cc/120?img=12',followers:'1.284.520',following:'842',posts:'2.416',engagement:'5,82%'},
+{id:'fachry',name:'Fachry Hidayat',handle:'@fachry2204',initials:'FH',avatar:'https://i.pravatar.cc/120?img=11',followers:'158.240',following:'623',posts:'1.284',engagement:'4,78%'},
+{id:'soundfresh',name:'Soundfresh.ID',handle:'@soundfresh.id',initials:'SF',avatar:'https://i.pravatar.cc/120?img=47',followers:'42.860',following:'512',posts:'386',engagement:'6,24%'},
+{id:'dimensi',name:'Dimensi Suara',handle:'@dimensisuara',initials:'DS',avatar:'https://i.pravatar.cc/120?img=44',followers:'18.420',following:'304',posts:'218',engagement:'5,16%'}
+]
+const activeId=ref('dmasiv'), showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showNotifications=ref(false), activeNav=ref('Dashboard')
+const account=computed(()=>accounts.find(a=>a.id===activeId.value)??accounts[0])
+const comments=[
+{user:'musikindonesia_id',text:'Keren banget penampilannya, sukses terus! 🔥',time:'2 menit lalu',avatar:'https://i.pravatar.cc/80?img=13'},
+{user:'masivers_official',text:'Mantap abang 👏 ditunggu karya berikutnya!',time:'5 menit lalu',avatar:'https://i.pravatar.cc/80?img=14'},
+{user:'dimaspratama__',text:'Boleh sharing cerita di balik lagu ini?',time:'7 menit lalu',avatar:'https://i.pravatar.cc/80?img=15'},
+{user:'sarah.tech',text:'Ini pakai tools apa ya?',time:'10 menit lalu',avatar:'https://i.pravatar.cc/80?img=16'},
+{user:'studio13nadi',text:'Keren! Semangat terus 🚀',time:'12 menit lalu',avatar:'https://i.pravatar.cc/80?img=17'}
+]
+const unreadComments=ref(67), unreadDM=ref(57)
+const navItems=[{label:'Dashboard',icon:LayoutDashboard},{label:'Inbox',icon:Inbox,badge:'124'},{label:'Analisa Akun',icon:ChartNoAxesColumnIncreasing},{label:'Konten & Performa',icon:GalleryVerticalEnd},{label:'Audiens',icon:Users},{label:'Pertumbuhan',icon:TrendingUp},{label:'Laporan & Ekspor',icon:FileText},{label:'Automasi & Respon',icon:Bot},{label:'Pengaturan',icon:Settings}]
+const growth=[38,47,55,54,66,76,87]
+const maxGrowth=Math.max(...growth)
+function selectAccount(id:string){activeId.value=id;showAccounts.value=false}
+function openSection(label:string){activeNav.value=label}
 </script>
 <template>
-<div class="app-shell has-sidebar">
-<aside class="sidebar">
-  <div class="sidebar-brand"><div class="brand-mark"><Command :size="19"/></div><div><strong>SOSMED<span>COMMAND</span></strong><small>COMMAND CENTER</small></div></div>
-  <div class="workspace-switch"><div class="workspace-avatar">SF</div><div class="workspace-copy"><strong>Soundfresh Workspace</strong><small>Social media team</small></div><ChevronDown :size="16"/></div>
-  <div class="nav-label">WORKSPACE</div>
-  <nav class="sidebar-nav">
-    <button :class="{active:activeChannel==='instagram'}" @click="activeChannel='instagram'"><Instagram :size="18"/> Instagram <span class="nav-count pink">{{instagramInbox.length}}</span></button>
-    <button :class="{active:activeChannel==='whatsapp'}" @click="activeChannel='whatsapp'"><MessageCircle :size="18"/> WhatsApp <span class="nav-count green">{{whatsappInbox.length}}</span></button>
-  </nav>
-  <div class="nav-label channel-label">TOOLS</div>
-  <nav class="sidebar-nav">
-    <button class="sidebar-static"><Activity :size="18"/> Aktivitas</button>
-    <button class="sidebar-static"><Bell :size="18"/> Notifikasi</button>
-  </nav>
-  <div class="sidebar-bottom">
-    <div class="connected-card"><i class="online-dot"></i><div><strong>Mode preview</strong><small>Integrasi akun belum aktif</small></div><ShieldCheck :size="16"/></div>
-    <div class="profile"><div class="profile-avatar">AB</div><div><strong>Admin Workspace</strong><small>Administrator</small></div><ChevronDown :size="15"/></div>
-  </div>
+<div class="ig-dashboard">
+<aside class="ig-sidebar">
+  <div class="ig-brand"><div class="ig-logo"><Instagram :size="30"/></div><div><strong>Instagram<br/>Command Center</strong><small>Analisa · Interaksi · Pertumbuhan</small></div></div>
+  <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge">{{item.badge}}</b></button></nav>
+  <div class="sidebar-wave"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="M0 64 C45 5 60 100 112 56 S190 12 230 48 S270 68 300 20" fill="none" stroke="#ff7a18" stroke-width="2"/><path d="M0 77 C45 25 70 110 120 70 S200 35 245 65 S280 76 300 42" fill="none" stroke="#ffad33" stroke-width="1.5"/></svg></div>
+  <div class="ig-account-mini"><img :src="account.avatar"/><div><strong>{{account.handle}}</strong><small>{{account.name}}</small><span><i></i> Terhubung (simulasi)</span></div></div>
+  <button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
-<main class="main-content">
-<header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>/</span><strong>{{activeLabel}}</strong></div><div class="top-actions"><div class="system-status"><span class="online-dot"></span> Semua sistem normal</div><button class="icon-button fullscreen-button" aria-label="Fullscreen" @click="toggleFullscreen"><Minimize2 v-if="isFullscreen" :size="18"/><Maximize2 v-else :size="18"/></button><button class="icon-button" aria-label="Notifikasi" @click="showNotifications=!showNotifications"><Bell :size="18"/></button><div v-if="showNotifications" class="notification-popover"><strong>Notifikasi</strong><p>Ada interaksi yang perlu ditinjau.</p></div></div></header>
-<div class="page-wrap">
-<section class="page-heading"><div><div class="eyebrow">SOCIAL CHANNEL / {{activeLabel.toUpperCase()}}</div><h1>{{activeLabel}} Command Center <span>✦</span></h1><p v-if="activeChannel==='instagram'">Kelola DM, komentar, dan mention Instagram dalam satu tempat.</p><p v-else>Kelola percakapan WhatsApp dalam satu tempat.</p></div><div class="date-filter"><Activity :size="14"/> {{activeInbox.length}} pesan belum dibalas</div></section>
-<div v-if="activeChannel==='instagram'" class="account-picker"><div class="account-picker-heading"><span class="eyebrow">INSTAGRAM WORKSPACE</span><strong>Pilih akun Instagram</strong><small>Inbox akan mengikuti akun yang dipilih</small></div><div class="account-menu-wrap"><button class="selected-account-card" :aria-expanded="showAccountMenu" @click="showAccountMenu=!showAccountMenu"><img :src="selectedAccount.avatar" :alt="selectedAccount.name" class="account-avatar"/><span class="account-identity"><strong>{{selectedAccount.name}}</strong><small>{{selectedAccount.label}}</small></span><span class="account-live-dot"></span><ChevronDown :class="{rotated:showAccountMenu}" :size="18"/></button><div v-if="showAccountMenu" class="account-options"><button v-for="account in instagramAccounts" :key="account.id" class="account-option" :class="{chosen:account.id===selectedInstagramAccount}" @click="chooseInstagramAccount(account.id)"><img :src="account.avatar" :alt="account.name" class="account-avatar"/><span class="account-identity"><strong>{{account.name}}</strong><small>{{account.label}}</small></span><CheckCheck v-if="account.id===selectedInstagramAccount" :size="17"/></button><div class="account-menu-note">Akun contoh · koneksi Instagram belum aktif</div></div></div></div>
-<section class="stats-grid channel-stats">
-<article class="stat-card"><div class="stat-top"><span>Belum dibalas</span><span class="stat-icon purple"><MessageCircle :size="17"/></span></div><strong>{{activeInbox.length}}</strong><small>Pesan menunggu respons</small></article>
-<article v-for="item in activeTypeCounts" :key="item.type" class="stat-card"><div class="stat-top"><span>{{item.type}}</span><span class="stat-icon orange"><Instagram v-if="activeChannel==='instagram'"/><MessageCircle v-else/></span></div><strong>{{item.count}}</strong><small>Data contoh</small></article>
-
+<main class="ig-main">
+<header class="ig-topbar"><div class="mobile-brand"><Instagram :size="20"/> Instagram Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
+<div class="ig-content">
+<section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / INSTAGRAM</div><h1>Dashboard Command Center</h1><p>Monitoring, analisa, dan kelola interaksi Instagram Anda dalam satu tempat.</p></div></section>
+<section class="account-hero">
+  <div class="account-select-area"><button class="account-current" @click="showAccounts=!showAccounts"><div class="insta-app-icon"><Instagram :size="32"/></div><img :src="account.avatar" class="hero-avatar"/><div class="hero-name"><strong>{{account.handle}} <span class="verified">✓</span></strong><small>{{account.name}}</small><em>Creator · Official Account</em></div><ChevronDown class="account-chevron" :size="18"/></button>
+  <div v-if="showAccounts" class="account-dropdown"><div class="dropdown-title">Pilih akun Instagram</div><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId" :size="17"/></button><button class="add-account" @click="showAccounts=false"><Plus :size="16"/> Tambah akun Instagram</button></div></div>
+  <div class="hero-stat"><strong>{{account.followers}}</strong><span>Pengikut</span><small>+4,6% ↑</small></div><div class="hero-stat"><strong>{{account.following}}</strong><span>Mengikuti</span></div><div class="hero-stat"><strong>{{account.posts}}</strong><span>Postingan</span></div><div class="hero-engagement"><span>Engagement Rate</span><strong>{{account.engagement}}</strong><em>↑ +1,23%</em></div><div class="hero-spark"><svg viewBox="0 0 150 58"><defs><linearGradient id="spark" x1="0" x2="1"><stop stop-color="#ff7a18"/><stop offset="1" stop-color="#ffd166"/></linearGradient></defs><path d="M2 48 C20 44 20 16 40 27 S61 40 76 19 S101 7 112 22 S135 10 148 3" fill="none" stroke="url(#spark)" stroke-width="3" stroke-linecap="round"/></svg></div>
 </section>
-<section class="unanswered-grid channel-inbox-grid"><template v-if="activeChannel==='instagram'"><article class="panel inbox-preview"><div class="panel-heading"><div><h2>Pesan Belum Dibalas · Instagram</h2><p>DM, komentar, dan mention · {{instagramInbox.length}} pesan</p></div><span class="inbox-count">{{instagramInbox.length}}</span></div><div class="preview-list"><button v-for="item in instagramInbox" :key="item.id" class="conversation-row" @click="openReply(item)"><div class="person-avatar" :class="item.color">{{item.initials}}<span class="instagram"></span></div><div class="conversation-copy"><div class="person-line"><strong>{{item.name}}</strong><time>{{item.time}}</time></div><div class="handle">{{item.handle}}</div><p>{{item.message}}</p><div class="conversation-meta"><span class="type-pill instagram">{{item.type}}</span><span class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{item.unread}}</span></button></div></article></template><template v-else><article class="panel inbox-preview"><div class="panel-heading"><div><h2>Pesan Belum Dibalas · WhatsApp</h2><p>Percakapan WhatsApp · {{whatsappInbox.length}} pesan</p></div><span class="inbox-count">{{whatsappInbox.length}}</span></div><div class="preview-list"><button v-for="item in whatsappInbox" :key="item.id" class="conversation-row" @click="openReply(item)"><div class="person-avatar" :class="item.color">{{item.initials}}<span class="whatsapp"></span></div><div class="conversation-copy"><div class="person-line"><strong>{{item.name}}</strong><time>{{item.time}}</time></div><div class="handle">{{item.handle}}</div><p>{{item.message}}</p><div class="conversation-meta"><span class="type-pill whatsapp">{{item.type}}</span><span class="unanswered-pill">Belum dibalas</span></div></div><span v-if="item.unread" class="unread-badge">{{item.unread}}</span></button></div></article></template></section>
-<footer class="footer"><span>© 2026 Sosmed Command Center</span><span><i class="online-dot"></i> Preview UI · Data contoh, belum terhubung ke akun sosial</span></footer>
+<section class="metric-grid">
+<article class="metric-card cyan"><div class="metric-icon"><Play :size="29"/></div><div><span>Jangkauan</span><strong>1.923.440</strong><small>↑ +12,8%</small></div></article>
+<article class="metric-card orange"><div class="metric-icon"><Eye :size="29"/></div><div><span>Impresi</span><strong>3.845.772</strong><small>↑ +18,4%</small></div></article>
+<article class="metric-card amber"><div class="metric-icon"><Users :size="29"/></div><div><span>Interaksi</span><strong>91.860</strong><small>↑ +21,9%</small></div></article>
+<article class="metric-card gold"><div class="metric-icon"><Heart :size="29"/></div><div><span>Engagement Rate</span><strong>{{account.engagement}}</strong><small>↑ +1,23%</small></div></article>
+</section>
+<div class="dashboard-columns">
+<div class="dashboard-center">
+<div class="analytics-row">
+<article class="neon-panel growth-panel"><header><TrendingUp/><h2>Pertumbuhan Pengikut</h2></header><div class="growth-total">+6.980 <small>(+4,6%)</small></div><div class="growth-chart"><div class="y-labels"><span>160K</span><span>158K</span><span>156K</span><span>154K</span><span>152K</span><span>150K</span></div><svg viewBox="0 0 500 190" preserveAspectRatio="none"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff861f" stop-opacity=".5"/><stop offset="1" stop-color="#ff861f" stop-opacity=".02"/></linearGradient></defs><g class="chart-grid"><path v-for="y in [15,48,81,114,147,180]" :key="y" :d="'M0 '+y+' H500'"/></g><path d="M0 158 L83 132 L166 107 L250 105 L333 78 L416 54 L498 35 L498 180 L0 180 Z" fill="url(#area)"/><polyline points="0,158 83,132 166,107 250,105 333,78 416,54 498,35" fill="none" stroke="#ff8b22" stroke-width="3"/><g v-for="p in [{x:0,y:158},{x:83,y:132},{x:166,y:107},{x:250,y:105},{x:333,y:78},{x:416,y:54},{x:498,y:35}]" :key="p.x"><circle :cx="p.x" :cy="p.y" r="4.5" fill="#fff" stroke="#ff8b22" stroke-width="3"/></g></svg></div><div class="chart-dates"><span>20 Nov</span><span>21 Nov</span><span>22 Nov</span><span>23 Nov</span><span>24 Nov</span><span>25 Nov</span><span>26 Nov</span></div></article>
+<article class="neon-panel reach-panel"><header><ChartNoAxesColumnIncreasing/><h2>Sumber Jangkauan</h2></header><div class="reach-content"><div class="donut"><div><strong>1,92M</strong><small>Jangkauan</small></div></div><ul><li><i class="pink"></i>Reels <b>58,4%</b></li><li><i class="blue"></i>Postingan <b>18,7%</b></li><li><i class="yellow"></i>Story <b>12,3%</b></li><li><i class="purple"></i>Eksplor <b>7,1%</b></li><li><i class="gray"></i>Lainnya <b>3,5%</b></li></ul></div></article>
+</div>
+<div class="lower-row">
+<article class="neon-panel performance-panel"><header><GalleryVerticalEnd/><h2>Performa Konten Terbaik</h2><button>Lihat Semua <ChevronRight :size="15"/></button></header><div class="content-cards"><div class="content-thumb thumb-one"><img src="https://i.pravatar.cc/180?img=12"/><b>LIVE PERFORMANCE</b><small>312,4K views</small></div><div class="content-thumb thumb-two"><b>D'MASIV</b><span>Single terbaru<br/>Dengarkan sekarang</span><small>248,7K views</small></div><div class="content-thumb thumb-three"><b>BEHIND THE MUSIC</b><span>Cerita di balik lagu</span><small>197,6K views</small></div></div><div class="content-stats"><span><Play/> 312,4K</span><span><Heart/> 14,2K</span><span><MessageCircle/> 528</span><span><Play/> 248,7K</span><span><Heart/> 10,3K</span></div></article>
+<article class="neon-panel audience-panel"><header><Users/><h2>Insight Audiens</h2><button>Lihat Detail <ChevronRight :size="15"/></button></header><div class="audience-gender"><div><b>Jenis Kelamin</b><p><span class="gender-male">♂</span> 68,4% Laki-laki</p><p><span class="gender-female">♀</span> 31,6% Perempuan</p></div><div class="age-list"><b>Rentang Usia (Top 3)</b><span>25–34 th <i><em style="width:84%"></em></i>42,7%</span><span>18–24 th <i><em style="width:55%"></em></i>28,3%</span><span>35–44 th <i><em style="width:34%"></em></i>17,6%</span></div></div><div class="location-tags"><b>⌖ Lokasi Teratas</b><div><span>Jakarta&nbsp; 28,4%</span><span>Bandung&nbsp; 9,7%</span><span>Surabaya&nbsp; 7,9%</span><span>Lainnya&nbsp; 54,0%</span></div></div></article>
+</div>
+</div>
+<aside class="right-rail">
+<article class="unread-card comments"><div class="unread-icon"><MessageCircle :size="30"/></div><div><b>Komentar Belum Dibaca</b><strong>{{unreadComments}}</strong></div><button @click="openSection('Inbox')">Lihat <ChevronRight :size="15"/></button></article>
+<article class="unread-card dms"><div class="unread-icon"><Send :size="30"/></div><div><b>DM Belum Dibaca</b><strong>{{unreadDM}}</strong></div><button @click="openSection('Inbox')">Lihat <ChevronRight :size="15"/></button></article>
+<article class="neon-panel recent-comments"><header><div><MessageCircle/><h2>Komentar Terbaru</h2></div><button @click="openSection('Inbox')">Lihat Semua <ChevronRight :size="14"/></button></header><div class="comment-list"><div v-for="c in comments" :key="c.user" class="comment-row"><img :src="c.avatar"/><div><b>{{c.user}}</b><p>{{c.text}}</p></div><time>{{c.time}}</time><i></i></div></div></article>
+</aside>
+</div>
+<footer class="ig-footer"><span>© 2026 Instagram Command Center · D'MASIV</span><span><i></i> Data simulasi · Belum terhubung ke Instagram API</span></footer>
 </div>
 </main>
-<div v-if="showReply && selected" class="modal-backdrop" @click.self="closeReply"><section class="reply-modal" role="dialog" aria-modal="true"><header class="modal-header"><div><span class="live-label"><i></i> BALAS PESAN</span><h2>{{selected.name}}</h2><p>{{selected.handle}} · {{selected.channel==='instagram'?'Instagram':'WhatsApp'}}</p></div><button class="icon-button" aria-label="Tutup" @click="closeReply"><X :size="18"/></button></header><div class="modal-message"><div class="person-avatar" :class="selected.color">{{selected.initials}}</div><div><span class="handle">Pesan masuk · {{selected.time}}</span><p>{{selected.message}}</p><small v-if="selected.post">Referensi: {{selected.post}}</small></div></div><div class="reply-area"><div class="reply-tools"><span>Balas melalui <b>{{selected.channel==='instagram'?'Instagram':'WhatsApp'}}</b></span><span class="approval-label"><ShieldCheck :size="13"/> Kirim manual</span></div><textarea v-model="reply" autofocus placeholder="Tulis balasan kamu..." rows="4"></textarea><div class="reply-bottom"><span>Preview saja: pesan belum dikirim ke akun asli.</span><button :disabled="!reply.trim()" @click="sendReply">Simpan balasan demo <Send :size="14"/></button></div></div></section></div>
+<div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun Instagram</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
 </div>
 </template>
