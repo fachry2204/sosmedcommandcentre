@@ -4,7 +4,8 @@ import InboxPanel from './InboxPanel.vue'
 import DraftPanel from './DraftPanel.vue'
 import TemplatePanel from './TemplatePanel.vue'
 import ReportPanel from './ReportPanel.vue'
-import InstagramInsightsPanel from './InstagramInsightsPanel.vue'\nimport InstagramMediaPanel from './InstagramMediaPanel.vue'
+import InstagramInsightsPanel from './InstagramInsightsPanel.vue'
+import InstagramMediaPanel from './InstagramMediaPanel.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
 const props=defineProps<{section:string;platform?:string;workspaceId?:number|null}>()
@@ -85,7 +86,8 @@ function saveTemplate(){if(!templateName.value.trim()||!templateText.value.trim(
 function createPost(){if(!draftTitle.value.trim()){feedback.value='Judul konten wajib diisi.';return}posts.value.unshift({id:Date.now(),type:draftType.value,title:draftTitle.value.trim(),date:'Draft · Baru dibuat',image:'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=700',views:'0',reach:'0',likes:'0',comments:'0',shares:'0',rate:'0%'});contentFilter.value='Semua Konten';showCreateModal.value=false;feedback.value='Draft konten berhasil ditambahkan (simulasi).';draftTitle.value=''}
 async function copyTemplate(value:string){try{await navigator.clipboard.writeText(value);feedback.value='Template berhasil disalin.'}catch{feedback.value='Template siap digunakan: '+value}}
 function printReport(){reportReady.value=true;window.print()}
-function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Likes','Komentar'],...posts.value.map(p=>[p.date,p.type,p.title,p.views,p.reach,p.likes,p.comments])];const csv=rows.map(r=>r.map(x=>'"'+x+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='laporan-dmasiv-instagram.csv';a.click();URL.revokeObjectURL(url)}
+function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Likes','Komentar'],...posts.value.map(p=>[p.date,p.type,p.title,p.views,p.reach,p.likes,p.comments])];const csv=rows.map(r=>r.map(x=>'"'+x+'"').join(',')).join('
+');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='laporan-dmasiv-instagram.csv';a.click();URL.revokeObjectURL(url)}
 </script>
 <template>
 <div class="section-page">
