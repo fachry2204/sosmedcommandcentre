@@ -17,7 +17,9 @@ final class WorkspaceSettingController
     {
         $data = $request->validate(['workspace_id' => ['required', 'integer']]);
         $this->access($request, (int) $data['workspace_id']);
-        $settings = DB::table('workspace_settings')->where('workspace_id', $data['workspace_id'])->pluck('value', 'key');
+        $settings = DB::table('workspace_settings')->where('workspace_id', $data['workspace_id'])->get(['key', 'value'])->mapWithKeys(
+            fn ($row) => [$row->key => json_decode($row->value, true, 512, JSON_THROW_ON_ERROR)]
+        );
         return response()->json(['data' => $settings]);
     }
 
