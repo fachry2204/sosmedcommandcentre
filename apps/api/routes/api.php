@@ -41,7 +41,7 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
-        Route::get('/inbox', [InboxController::class, 'index']);
+        Route::get('/inbox', [InboxController::class, 'index']);\n        Route::get('/inbox/members', [ConversationManagementController::class, 'members']);\n        Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);\n        Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);\n        Route::get('/inbox/{item}/notes', [ConversationManagementController::class, 'notes']);\n        Route::post('/inbox/{item}/notes', [ConversationManagementController::class, 'storeNote']);
         Route::get('/inbox/threads', [InboxController::class, 'threads']);
         Route::get('/inbox/threads/{channelAccount}/{senderId}', [InboxController::class, 'threadMessages']);
         Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
