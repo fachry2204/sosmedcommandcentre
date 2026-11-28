@@ -11,6 +11,7 @@ const members = ref<WorkspaceMember[]>([])
 const notes = ref<InboxNote[]>([])
 const noteDraft = ref('')
 const operatorStats = ref<Array<{ user_id: number | null; name: string; total: number; resolved: number }>>([])
+const inboxSummary = ref({ total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0 })
 const showThreads = ref(false)
 const selectedThread = ref<InboxThread | null>(null)
 const selectedId = ref<number | null>(null)
@@ -20,6 +21,7 @@ const filter = ref<'all'|'comment'|'dm'|'unread'>('all')
 const search = ref('')
 const reply = ref('')
 const busy = ref(false)
+const sendingReply = ref(false)
 const error = ref('')
 const notice = ref('')
 const lastSyncedAt = ref<Date | null>(null)
@@ -31,15 +33,16 @@ const visible = computed(() => items.value.filter(item => {
   const q = search.value.trim().toLowerCase()
   return matchesType && matchesUnread && (!q || [item.sender_username, item.body].filter(Boolean).join(' ').toLowerCase().includes(q))
 }))
-const unreadCount = computed(() => items.value.filter(item => !item.is_read).length)
-const commentCount = computed(() => items.value.filter(item => item.type === 'comment' && !item.is_read).length)
-const dmCount = computed(() => items.value.filter(item => item.type === 'dm' && !item.is_read).length)
+const unreadCount = computed(() => inboxSummary.value.unread)
+const commentCount = computed(() => inboxSummary.value.unread_comments)
+const dmCount = computed(() => inboxSummary.value.unread_dms)
 
 async function loadManagementData() {
   if (!props.workspaceId) return
   try {
     const [memberResult, statsResult] = await Promise.all([commandCenterApi.inboxMembers(props.workspaceId), commandCenterApi.inboxStats(props.workspaceId)])
     members.value = memberResult.data
+    inboxSummary.value = statsResult.data.summary
     operatorStats.value = statsResult.data.operators
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat data operator.' }
 }
@@ -100,7 +103,7 @@ async function changePage(next: number) { if (next < 1 || next > lastPage.value 
 async function select(item: InboxItem) {
   selectedId.value = item.id
   if (!item.is_read) {
-    try { await commandCenterApi.markInboxRead(item.id); item.is_read = true }
+    try { await commandCenterApi.markInboxRead(item.id); item.is_read = true; await loadManagementData() }
     catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menandai pesan.' }
   }
 }
@@ -109,20 +112,21 @@ async function markAllRead() {
     try { await commandCenterApi.markInboxRead(item.id); item.is_read = true }
     catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memperbarui status baca.'; break }
   }
+  await loadManagementData()
 }
 async function sendReply() {
-  if (!active.value || !reply.value.trim()) return
-  busy.value = true; error.value = ''; notice.value = ''
+  if (!active.value || !reply.value.trim() || sendingReply.value) return
+  sendingReply.value = true; error.value = ''; notice.value = ''
   try {
     await commandCenterApi.sendInboxReply(active.value.id, reply.value.trim())
     active.value.status = 'answered'
     notice.value = 'Balasan berhasil dikirim ke API Instagram.'
     reply.value = ''
-    await load()
+    await Promise.all([load(), loadManagementData()])
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Balasan gagal dikirim.' }
-  finally { busy.value = false }
+  finally { sendingReply.value = false }
 }
-watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; void load(); void loadManagementData() })
+watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; inboxSummary.value = { total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0 }; void load(); void loadManagementData() })
 watch(() => active.value?.id, id => { if (id) void loadNotes(id) })
 onMounted(() => {
   void load()
@@ -135,10 +139,10 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 <template>
 <section class="live-inbox">
   <div class="live-inbox-stats">
-    <article><span>Belum dibaca</span><strong>{{ unreadCount }}</strong></article>
-    <article><span>Komentar baru</span><strong>{{ commentCount }}</strong></article>
-    <article><span>DM baru</span><strong>{{ dmCount }}</strong></article>
-    <article><span>Total dimuat</span><strong>{{ items.length }}</strong></article>
+    <article><span>Belum dibaca · seluruh workspace</span><strong>{{ unreadCount }}</strong></article>
+    <article><span>Komentar belum dibaca · seluruh workspace</span><strong>{{ commentCount }}</strong></article>
+    <article><span>DM belum dibaca · seluruh workspace</span><strong>{{ dmCount }}</strong></article>
+    <article><span>Total interaksi · seluruh workspace</span><strong>{{ inboxSummary.total }}</strong></article>
   </div>
   <div class="live-inbox-toolbar">
     <div class="live-inbox-tabs"><button :class="{active:showThreads}" @click="showThreads=true; void loadThreads()">Percakapan DM</button><button :class="{active:!showThreads}" @click="showThreads=false">Semua interaksi</button>
@@ -194,7 +198,7 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
       <small v-if="active.context?.media_id">Media ID: {{active.context.media_id}}</small>
       <div class="live-inbox-reply">
         <textarea v-model="reply" :placeholder="active.type==='comment'?'Balas komentar...':'Balas DM...'"/>
-        <button @click="sendReply" :disabled="busy || !reply.trim()"><Send :size="16"/> Kirim balasan</button>
+        <button @click="sendReply" :disabled="busy || sendingReply || !reply.trim()"><Send :size="16"/> {{sendingReply ? 'Mengirim…' : 'Kirim balasan'}}</button>
       </div>
     </article>
     <article v-else class="live-inbox-detail live-inbox-empty">{{showThreads ? 'Pilih percakapan untuk melihat riwayat DM.' : 'Pilih interaksi untuk melihat detail.'}}</article>
