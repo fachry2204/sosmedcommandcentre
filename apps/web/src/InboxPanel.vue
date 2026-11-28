@@ -1,0 +1,111 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { CheckCheck, Search, Send, RefreshCw, MessageCircle, Instagram } from 'lucide-vue-next'
+import { commandCenterApi, type InboxItem } from './lib/api'
+
+const props = defineProps<{ workspaceId: number | null; platform: string }>()
+const items = ref<InboxItem[]>([])
+const selectedId = ref<number | null>(null)
+const filter = ref<'all'|'comment'|'dm'|'unread'>('all')
+const search = ref('')
+const reply = ref('')
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const active = computed(() => items.value.find(item => item.id === selectedId.value) ?? items.value[0] ?? null)
+const visible = computed(() => items.value.filter(item => {
+  const matchesType = filter.value === 'all' || filter.value === 'unread' || item.type === filter.value
+  const matchesUnread = filter.value !== 'unread' || !item.is_read
+  const q = search.value.trim().toLowerCase()
+  return matchesType && matchesUnread && (!q || [item.sender_username, item.body].filter(Boolean).join(' ').toLowerCase().includes(q))
+}))
+const unreadCount = computed(() => items.value.filter(item => !item.is_read).length)
+const commentCount = computed(() => items.value.filter(item => item.type === 'comment' && !item.is_read).length)
+const dmCount = computed(() => items.value.filter(item => item.type === 'dm' && !item.is_read).length)
+
+async function load() {
+  if (!props.workspaceId) { items.value = []; selectedId.value = null; return }
+  busy.value = true; error.value = ''
+  try {
+    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: '100' } as never)
+    items.value = result.data
+    if (!items.value.some(item => item.id === selectedId.value)) selectedId.value = items.value[0]?.id ?? null
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat inbox.' }
+  finally { busy.value = false }
+}
+async function select(item: InboxItem) {
+  selectedId.value = item.id
+  if (!item.is_read) {
+    try { await commandCenterApi.markInboxRead(item.id); item.is_read = true }
+    catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menandai pesan.' }
+  }
+}
+async function markAllRead() {
+  for (const item of items.value.filter(row => !row.is_read)) {
+    try { await commandCenterApi.markInboxRead(item.id); item.is_read = true }
+    catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memperbarui status baca.'; break }
+  }
+}
+async function sendReply() {
+  if (!active.value || !reply.value.trim()) return
+  busy.value = true; error.value = ''; notice.value = ''
+  try {
+    await commandCenterApi.sendInboxReply(active.value.id, reply.value.trim())
+    active.value.status = 'answered'
+    notice.value = 'Balasan berhasil dikirim ke API Instagram.'
+    reply.value = ''
+    await load()
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Balasan gagal dikirim.' }
+  finally { busy.value = false }
+}
+watch(() => props.workspaceId, () => { void load() })
+onMounted(() => { void load() })
+</script>
+
+<template>
+<section class="live-inbox">
+  <div class="live-inbox-stats">
+    <article><span>Belum dibaca</span><strong>{{ unreadCount }}</strong></article>
+    <article><span>Komentar baru</span><strong>{{ commentCount }}</strong></article>
+    <article><span>DM baru</span><strong>{{ dmCount }}</strong></article>
+    <article><span>Total dimuat</span><strong>{{ items.length }}</strong></article>
+  </div>
+  <div class="live-inbox-toolbar">
+    <div class="live-inbox-tabs">
+      <button :class="{active:filter==='all'}" @click="filter='all'">Semua</button>
+      <button :class="{active:filter==='comment'}" @click="filter='comment'">Komentar</button>
+      <button :class="{active:filter==='dm'}" @click="filter='dm'">DM</button>
+      <button :class="{active:filter==='unread'}" @click="filter='unread'">Belum dibaca</button>
+    </div>
+    <div class="live-inbox-actions"><button @click="markAllRead" :disabled="!unreadCount">Tandai semua dibaca</button><button @click="load" :disabled="busy"><RefreshCw :size="15"/> Muat ulang</button></div>
+  </div>
+  <div v-if="!workspaceId" class="live-inbox-empty"><Instagram/> Masuk dan pilih workspace melalui menu Hubungkan Instagram untuk membuka inbox.</div>
+  <div v-else class="live-inbox-grid">
+    <aside class="live-inbox-list">
+      <label class="live-inbox-search"><Search/><input v-model="search" placeholder="Cari pengirim atau pesan"/></label>
+      <button v-for="item in visible" :key="item.id" class="live-inbox-row" :class="{chosen:active?.id===item.id,unread:!item.is_read}" @click="select(item)">
+        <span class="live-inbox-avatar">{{(item.sender_username || item.type).slice(0,2).toUpperCase()}}</span>
+        <span class="live-inbox-copy"><b>{{item.sender_username || 'Pengguna Instagram'}}</b><small>{{item.body || '(Pesan tanpa teks)'}}</small><em>{{item.type}} · {{item.occurred_at ? new Date(item.occurred_at).toLocaleString('id-ID') : 'Waktu tidak tersedia'}}</em></span>
+        <i v-if="!item.is_read"></i>
+      </button>
+      <p v-if="!visible.length" class="live-inbox-empty">{{busy?'Memuat data...':'Belum ada interaksi untuk filter ini.'}}</p>
+    </aside>
+    <article class="live-inbox-detail" v-if="active">
+      <header><b>{{active.sender_username || 'Pengguna Instagram'}}</b><span>{{active.type}} · {{active.status}}</span></header>
+      <p class="live-inbox-message">{{active.body || '(Pesan tanpa teks)'}}</p>
+      <small v-if="active.context?.media_id">Media ID: {{active.context.media_id}}</small>
+      <div class="live-inbox-reply">
+        <textarea v-model="reply" :placeholder="active.type==='comment'?'Balas komentar...':'Balas DM...'"/>
+        <button @click="sendReply" :disabled="busy || !reply.trim()"><Send :size="16"/> Kirim balasan</button>
+      </div>
+    </article>
+    <article v-else class="live-inbox-detail live-inbox-empty">Pilih interaksi untuk melihat detail.</article>
+  </div>
+  <p v-if="error" class="live-inbox-error">{{error}}</p><p v-if="notice" class="live-inbox-notice">{{notice}}</p>
+  <p class="live-inbox-footnote">Data diambil dari database workspace. Balasan hanya akan terkirim jika akun Instagram sudah terhubung, izin Meta aktif, dan jendela pesan masih memenuhi kebijakan Instagram.</p>
+</section>
+</template>
+
+<style scoped>
+.live-inbox{color:#e8edf4}.live-inbox-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.live-inbox-stats article,.live-inbox-detail,.live-inbox-list{background:#111923;border:1px solid #293746;border-radius:14px}.live-inbox-stats article{padding:16px}.live-inbox-stats span,.live-inbox-row em,.live-inbox-footnote{display:block;color:#93a2b4;font-size:12px}.live-inbox-stats strong{display:block;font-size:26px;margin-top:8px}.live-inbox-toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.live-inbox-tabs,.live-inbox-actions{display:flex;gap:8px;flex-wrap:wrap}.live-inbox button{border:1px solid #354657;background:#172330;color:#dce5ef;border-radius:8px;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.live-inbox button:disabled{opacity:.45;cursor:not-allowed}.live-inbox-tabs button.active{border-color:#ff922e;color:#ffb56e;background:#ff922e16}.live-inbox-grid{display:grid;grid-template-columns:minmax(280px, .9fr) minmax(300px,1.1fr);gap:14px;min-height:460px}.live-inbox-list{padding:12px;overflow:auto;max-height:650px}.live-inbox-search{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #344252;border-radius:9px;margin-bottom:10px}.live-inbox-search input{background:none;border:0;outline:0;color:white;width:100%}.live-inbox-row{width:100%;display:flex!important;text-align:left;align-items:center;margin:4px 0;padding:11px!important;border-color:transparent!important;background:transparent!important}.live-inbox-row.chosen{background:#ff922e15!important;border-color:#ff922e55!important}.live-inbox-row.unread .live-inbox-copy b{color:#fff}.live-inbox-avatar{flex:0 0 38px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#26394c;color:#ffb56e;font-size:12px}.live-inbox-copy{min-width:0;flex:1}.live-inbox-copy b,.live-inbox-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-inbox-copy small{font-size:12px;color:#aab7c6;margin:4px 0}.live-inbox-row>i{width:7px;height:7px;border-radius:50%;background:#ff9b3d}.live-inbox-detail{padding:20px}.live-inbox-detail header{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #293746;padding-bottom:14px}.live-inbox-detail header span,.live-inbox-detail>small{font-size:12px;color:#96a6b8}.live-inbox-message{padding:18px;background:#1a2735;border-radius:12px;line-height:1.6;white-space:pre-wrap}.live-inbox-reply{margin-top:24px;display:grid;gap:10px}.live-inbox-reply textarea{min-height:110px;resize:vertical;background:#0b1119;border:1px solid #344252;border-radius:9px;color:#fff;padding:12px}.live-inbox-reply button{justify-self:end;background:#ff922e;color:#1a120a;border:0;font-weight:700}.live-inbox-empty{padding:35px;text-align:center;color:#9aabba;display:grid;place-items:center;gap:10px}.live-inbox-error{color:#ff9aa6}.live-inbox-notice{color:#8ee5bb}.live-inbox-footnote{margin-top:14px;line-height:1.6}@media(max-width:760px){.live-inbox-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.live-inbox-grid{grid-template-columns:1fr}.live-inbox-list{max-height:380px}}
+</style>
