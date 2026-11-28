@@ -63,7 +63,7 @@ final class InstagramReplyController
                 'sender_id' => $account->external_account_id,
                 'sender_username' => $account->username,
                 'body' => $data['message'],
-                'context' => ['direction' => 'outbound', 'reply_to' => $item->provider_item_id],
+                'context' => ['direction' => 'outbound', 'reply_to' => $item->provider_item_id, 'recipient_id' => $item->sender_id],
                 'raw_payload' => $response->json(),
                 'status' => 'answered',
                 'is_read' => true,
