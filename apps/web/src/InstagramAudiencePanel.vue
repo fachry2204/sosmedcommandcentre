@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramAudienceResponse } from './lib/api'
-const props = defineProps<{ workspaceId: number | null }>()
-const timeframe = ref('this_month')
+const props = defineProps<{ workspaceId: number | null; dateRange: { since: string; until: string; label: string } }>()
 const result = ref<InstagramAudienceResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -29,25 +28,24 @@ const status = computed(() => result.value?.reason ? messages[result.value.reaso
 async function load() {
   if (!props.workspaceId) { result.value = null; return }
   loading.value = true; error.value = ''
-  try { result.value = (await commandCenterApi.instagramAudience(props.workspaceId, timeframe.value)).data }
+  try { result.value = (await commandCenterApi.instagramAudience(props.workspaceId, 'this_month')).data }
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal mengambil demografi Instagram.'; result.value = null }
   finally { loading.value = false }
 }
 watch(() => props.workspaceId, () => void load())
-watch(timeframe, () => void load())
 onMounted(() => void load())
 </script>
 
 <template>
 <section class="audience-panel">
-  <header class="audience-head"><div><span>AUDIENCE INSIGHTS · META API</span><h2>Demografi Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Data pengikut akun terhubung</p><p v-else>Usia, gender, kota, dan negara berdasarkan data Meta</p></div><div><select v-model="timeframe"><option value="this_month">Bulan ini</option><option value="this_week">Minggu ini</option></select><button :disabled="loading || !workspaceId" @click="load">{{ loading ? 'Memuat…' : '↻ Refresh' }}</button></div></header>
+  <header class="audience-head"><div><span>AUDIENCE INSIGHTS · META API</span><h2>Demografi Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Snapshot demografi terkini</p><p v-else>Usia, gender, kota, dan negara berdasarkan data Meta</p></div><div><span>{{ dateRange.label }}</span><button :disabled="loading || !workspaceId" @click="load">{{ loading ? 'Memuat…' : '↻ Refresh' }}</button></div></header>
   <div v-if="loading && !result" class="audience-state">Mengambil data demografi dari Meta…</div>
   <div v-else-if="error" class="audience-state error">{{ error }}</div>
   <div v-else-if="result && !result.available" class="audience-state"><b>Demografi belum tersedia</b><p>{{ status }}</p></div>
   <div v-else-if="result?.available" class="audience-grid">
     <article v-for="section in cards" :key="section.key" class="audience-card"><h3>{{ section.label }}</h3><div v-if="section.rows.length" class="audience-rows"><div v-for="row in section.rows" :key="row.label" class="audience-row"><div><span>{{ row.label }}</span><b>{{ row.value.toLocaleString('id-ID') }}</b></div><i><em :style="{ width: row.share + '%' }"/></i><small>{{ row.share.toFixed(1) }}% dari data kategori yang dikembalikan</small></div></div><p v-else class="empty">Meta tidak mengembalikan kategori ini.</p></article>
   </div>
-  <p v-if="result?.fetched_at" class="audience-foot">Diperbarui {{ new Date(result.fetched_at).toLocaleString('id-ID') }}. Persentase dihitung dari kategori yang dikembalikan Meta, bukan estimasi seluruh pengikut.</p>
+  <p class="audience-foot">Demografi adalah snapshot/lifetime dari Meta, bukan metrik historis harian; rentang tanggal di atas berlaku untuk metrik time-series, bukan distribusi usia, gender, kota, atau negara.</p><p v-if="result?.fetched_at" class="audience-foot">Diperbarui {{ new Date(result.fetched_at).toLocaleString('id-ID') }}. Persentase dihitung dari kategori yang dikembalikan Meta, bukan estimasi seluruh pengikut.</p>
 </section>
 </template>
 

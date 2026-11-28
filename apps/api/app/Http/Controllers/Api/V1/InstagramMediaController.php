@@ -40,8 +40,8 @@ final class InstagramMediaController
         if (!$account) return $this->unavailable('instagram_account_not_connected');
         if ($account->status !== 'connected' || blank($account->token_ciphertext)) return $this->unavailable('instagram_account_disconnected', $account);
 
-        $limit = (int) $request->query('limit', 20);
-        abort_if($limit < 1 || $limit > 50, 422, 'Limit harus antara 1 dan 50.');
+        $data = $request->validate(['limit' => ['nullable', 'integer', 'min:1', 'max:50'], 'after' => ['nullable', 'string', 'max:512']]);
+        $limit = (int) ($data['limit'] ?? 20);
 
         try {
             $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get(
@@ -49,6 +49,7 @@ final class InstagramMediaController
                 [
                     'fields' => 'id,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count',
                     'limit' => $limit,
+                    ...(!empty($data['after']) ? ['after' => $data['after']] : []),
                 ]
             );
 

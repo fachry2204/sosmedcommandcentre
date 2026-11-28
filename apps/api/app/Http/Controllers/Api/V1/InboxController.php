@@ -22,6 +22,8 @@ final class InboxController
             'status' => ['nullable', 'in:unanswered,answered,archived'],
             'unread' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'since' => ['nullable', 'date_format:Y-m-d'],
+            'until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:since'],
         ]);
         $workspaceId = (int) $data['workspace_id'];
         $this->ensureWorkspaceAccess($request, $workspaceId);
@@ -29,6 +31,8 @@ final class InboxController
         $items = InboxItem::query()->where('workspace_id', $workspaceId)
             ->when($data['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($data['since'] ?? null, fn ($query, $since) => $query->whereDate('occurred_at', '>=', $since))
+            ->when($data['until'] ?? null, fn ($query, $until) => $query->whereDate('occurred_at', '<=', $until))
             ->when(array_key_exists('unread', $data), fn ($query) => $query->where('is_read', !$data['unread']))
             ->with('channelAccount:id,provider,username,display_name')
             ->orderByDesc('occurred_at')

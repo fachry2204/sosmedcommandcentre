@@ -33,6 +33,12 @@ const platformMetrics=computed(()=>{
 })
 function selectPlatform(id:string){if(id!=='instagram')return;activePlatform.value='instagram';activeNav.value='Dashboard';if(window.location.hash!=='#dashboard')window.location.hash='dashboard'}
 const activeId=ref('dmasiv'), showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showNotifications=ref(false), activeNav=ref('Dashboard'), lastRefresh=ref('')
+const localDate=(date:Date)=>{const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');return y+'-'+m+'-'+d}
+const dateTo=ref(localDate(new Date()))
+const dateFrom=ref(localDate(new Date(Date.now()-6*86400000)))
+const dateRange=computed(()=>({since:dateFrom.value,until:dateTo.value,label:dateFrom.value+' – '+dateTo.value}))
+function setRange(value:string){range.value=value;const end=new Date();const start=new Date(end);if(value==='Hari Ini')start.setDate(end.getDate());else if(value==='7 Hari Terakhir')start.setDate(end.getDate()-6);else if(value==='30 Hari Terakhir')start.setDate(end.getDate()-29);else if(value==='90 Hari Terakhir')start.setDate(end.getDate()-89);dateFrom.value=localDate(start);dateTo.value=localDate(end)}
+function applyCustomRange(){if(!dateFrom.value||!dateTo.value||dateFrom.value>dateTo.value){window.alert('Rentang tanggal tidak valid. Periksa tanggal mulai dan selesai.');return}range.value='Rentang Khusus';showRange.value=false}
 const account=computed(()=>accounts.find(a=>a.id===activeId.value)??accounts[0])
 const comments=[
 {user:'musikindonesia_id',text:'Keren banget penampilannya, sukses terus! 🔥',time:'2 menit lalu',avatar:'https://i.pravatar.cc/80?img=13'},
@@ -62,16 +68,16 @@ onUnmounted(()=>window.removeEventListener('hashchange',syncHash))
   <InstagramConnect @workspace-change="selectedWorkspaceId=$event"/><ChannelAccounts :workspace-id="selectedWorkspaceId"/><button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
 <main class="ig-main">
-<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><div class="top-avatar"><Instagram :size="19"/></div></header>
+<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>{{dateRange.label}}</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="setRange(r);showRange=false">{{r}}</button><div class="range-custom"><label>Dari <input v-model="dateFrom" type="date"/></label><label>Sampai <input v-model="dateTo" type="date"/></label><button @click="applyCustomRange">Terapkan rentang</button></div></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><div class="top-avatar"><Instagram :size="19"/></div></header>
 <div v-if="activeNav==='Dashboard'" class="ig-content">
 <section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / INSTAGRAM</div><h1>Dashboard Command Center</h1><p>Ringkasan akun dan aktivitas Instagram yang benar-benar terhubung ke workspace ini.</p></div></section>
-<InstagramInsightsPanel :workspace-id="selectedWorkspaceId"/>
-<InstagramAudiencePanel :workspace-id="selectedWorkspaceId"/>
-<InstagramGrowthPanel :workspace-id="selectedWorkspaceId"/>
-<InstagramMediaPanel :workspace-id="selectedWorkspaceId"/>
+<InstagramInsightsPanel :workspace-id="selectedWorkspaceId" :date-range="dateRange"/>
+<InstagramAudiencePanel :workspace-id="selectedWorkspaceId" :date-range="dateRange"/>
+<InstagramGrowthPanel :workspace-id="selectedWorkspaceId" :date-range="dateRange"/>
+<InstagramMediaPanel :workspace-id="selectedWorkspaceId" :date-range="dateRange"/>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center</span><span><i></i> Data live hanya tersedia setelah akun diotorisasi Meta</span></footer>
 </div>
-<SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId"/>
+<SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="dateRange"/>
 </main>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun {{platformName}}</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
 </div>

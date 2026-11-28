@@ -70,14 +70,14 @@ export const commandCenterApi = {
   },
   me: () => request<ApiEnvelope<{ user: unknown; workspaces: Workspace[] }>>('/auth/me'),
   workspaces: () => request<ApiEnvelope<Workspace[]>>('/workspaces'),
-  instagramMedia: (workspaceId: number, limit = 20) => request<ApiEnvelope<{ available: boolean; reason: string | null; items: InstagramMedia[]; paging?: { next: boolean; after: string | null } }>>(`/instagram/media?workspace_id=${workspaceId}&limit=${limit}`),
+  instagramMedia: (workspaceId: number, limit = 20, after?: string) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), limit: String(limit) }); if (after) query.set('after', after); return request<ApiEnvelope<{ available: boolean; reason: string | null; items: InstagramMedia[]; paging?: { next: boolean; after: string | null } }>>(`/instagram/media?${query}`) },
   instagramMediaInsights: (workspaceId: number, mediaId: string) => request<ApiEnvelope<InstagramMediaInsights>>(`/instagram/media/${encodeURIComponent(mediaId)}/insights?workspace_id=${workspaceId}`),
   instagramAudience: (workspaceId: number, timeframe = 'this_month') => request<ApiEnvelope<InstagramAudienceResponse>>(`/instagram/audience?workspace_id=${workspaceId}&timeframe=${timeframe}`),
-  instagramGrowth: (workspaceId: number, period = 'day') => request<ApiEnvelope<InstagramGrowthResponse>>(`/instagram/growth?workspace_id=${workspaceId}&period=${period}`),
+  instagramGrowth: (workspaceId: number, params: { since: string; until: string }) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), period: 'day', since: params.since, until: params.until }); return request<ApiEnvelope<InstagramGrowthResponse>>(`/instagram/growth?${query}`) },
   instagramInsights: (workspaceId: number, params: { account_id?: number; period?: string; since?: string; until?: string } = {}) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) }); return request<ApiEnvelope<InstagramInsightResponse>>(`/insights/instagram?${query}`) },
   channels: (workspaceId: number) => request<ApiEnvelope<ChannelAccount[]>>(`/channels?workspace_id=${workspaceId}`),
   disconnectChannel: (id: number) => request(`/channels/${id}`, { method: 'DELETE' }),
-  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number } = {}) => {
+  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number; since?: string; until?: string } = {}) => {
     const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },

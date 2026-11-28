@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramGrowthResponse } from './lib/api'
-const props = defineProps<{ workspaceId: number | null }>()
-const period = ref('day')
+const props = defineProps<{ workspaceId: number | null; dateRange: { since: string; until: string; label: string } }>()
 const result = ref<InstagramGrowthResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -27,12 +26,12 @@ const statusMessages: Record<string,string> = {
  instagram_insights_unavailable:'Meta belum menyediakan data pertumbuhan untuk periode ini.',
 }
 const status = computed(()=>result.value?.reason ? statusMessages[result.value.reason] ?? 'Data pertumbuhan belum tersedia.' : '')
-async function load(){if(!props.workspaceId){result.value=null;return}loading.value=true;error.value='';try{result.value=(await commandCenterApi.instagramGrowth(props.workspaceId,period.value)).data}catch(cause){error.value=cause instanceof Error?cause.message:'Gagal mengambil data pertumbuhan.';result.value=null}finally{loading.value=false}}
-watch(()=>props.workspaceId,()=>void load());watch(period,()=>void load());onMounted(()=>void load())
+async function load(){if(!props.workspaceId){result.value=null;return}loading.value=true;error.value='';try{result.value=(await commandCenterApi.instagramGrowth(props.workspaceId,{since:props.dateRange.since,until:props.dateRange.until})).data}catch(cause){error.value=cause instanceof Error?cause.message:'Gagal mengambil data pertumbuhan.';result.value=null}finally{loading.value=false}}
+watch(()=>[props.workspaceId,props.dateRange.since,props.dateRange.until],()=>void load(),{immediate:true})
 </script>
 <template>
 <section class="growth-panel">
-<header class="growth-head"><div><span>FOLLOWER GROWTH · META API</span><h2>Pertumbuhan Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Metrik follows_and_unfollows</p><p>Pergerakan pengikut dari akun Instagram yang terhubung</p></div><div><select v-model="period"><option value="day">Harian</option><option value="week">Mingguan</option><option value="days_28">28 hari</option></select><button :disabled="loading || !workspaceId" @click="load">{{loading?'Memuat…':'↻ Refresh'}}</button></div></header>
+<header class="growth-head"><div><span>FOLLOWER GROWTH · META API</span><h2>Pertumbuhan Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · {{ dateRange.label }} · Metrik follows_and_unfollows</p><p>Pergerakan pengikut dari akun Instagram yang terhubung</p></div><div><span>{{ dateRange.label }}</span><button :disabled="loading || !workspaceId" @click="load">{{loading?'Memuat…':'↻ Refresh'}}</button></div></header>
 <div v-if="loading&&!result" class="growth-state">Mengambil pertumbuhan dari Meta…</div><div v-else-if="error" class="growth-state error">{{error}}</div><div v-else-if="result&&!result.available" class="growth-state"><b>Data pertumbuhan belum tersedia</b><p>{{status}}</p></div>
 <template v-else-if="result?.available">
 <div class="growth-kpis"><article><span>Pengikut baru</span><b>{{totals.follows.toLocaleString('id-ID')}}</b></article><article><span>Berhenti mengikuti</span><b>{{totals.unfollows.toLocaleString('id-ID')}}</b></article><article><span>Net growth</span><b :class="{negative:totals.net<0}">{{totals.net>0?'+':''}}{{totals.net.toLocaleString('id-ID')}}</b></article></div>
