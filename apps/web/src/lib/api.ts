@@ -13,7 +13,7 @@ export type InstagramAudienceResponse = { available: boolean; reason: string | n
 export type InstagramGrowthResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; period?: string; metrics?: Array<{ name: string; period: string; values?: Array<{ value: number | Record<string, unknown>; end_time?: string }>; total_value?: { value: number | Record<string, unknown> } }>; fetched_at?: string }
 export type InstagramInsightResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; period?: string; metrics: Array<{ name: string; period: string; values?: Array<{ value: number | Record<string, unknown>; end_time?: string }>; total_value?: { value: number | Record<string, unknown> } }>; fetched_at?: string }
 export type InboxThread = { thread_id: string; channel_account_id: number; sender_id: string; sender_username: string | null; last_message_at: string | null; message_count: number; unread_count: number; latest_message: InboxItem | null }
-export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
+export type WorkspaceMember = { id: number; name: string; email: string; role: string }\nexport type InboxNote = { id: number; body: string; created_at: string; user_id: number; user_name: string }\nexport type InboxItem = { id: number; workspace_id: number; channel_account_id: number; assigned_to?: number | null; assignee?: { id: number; name: string; email: string } | null; priority?: 'normal' | 'important' | 'urgent'; workflow_status?: 'open' | 'pending' | 'resolved'; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly payload?: unknown) {
@@ -80,6 +80,11 @@ export const commandCenterApi = {
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
   markInboxRead: (id: number) => request(`/inbox/${id}/read`, { method: 'PATCH' }),
+  inboxMembers: (workspaceId: number) => request<ApiEnvelope<WorkspaceMember[]>>(`/inbox/members?workspace_id=${workspaceId}`),
+  updateInboxManagement: (id: number, workspaceId: number, input: { assigned_to?: number | null; priority?: string; workflow_status?: string }) => request<ApiEnvelope<InboxItem>>(`/inbox/${id}/manage`, { method: 'PATCH', body: json({ workspace_id: workspaceId, ...input }) }),
+  inboxNotes: (id: number, workspaceId: number) => request<ApiEnvelope<InboxNote[]>>(`/inbox/${id}/notes?workspace_id=${workspaceId}`),
+  addInboxNote: (id: number, workspaceId: number, body: string) => request<ApiEnvelope<InboxNote>>(`/inbox/${id}/notes`, { method: 'POST', body: json({ workspace_id: workspaceId, body }) }),
+  inboxStats: (workspaceId: number) => request<ApiEnvelope<{ summary: Record<string, number>; operators: Array<{ user_id: number | null; name: string; total: number; resolved: number }> }>>(`/inbox/stats?workspace_id=${workspaceId}`),
   inboxThreads: (workspaceId: number) => request<{ data: InboxThread[]; current_page: number; last_page: number; total: number }>(`/inbox/threads?workspace_id=${workspaceId}&per_page=50`),
   inboxThreadMessages: (workspaceId: number, channelAccountId: number, senderId: string) => request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox/threads/${channelAccountId}/${encodeURIComponent(senderId)}?workspace_id=${workspaceId}&per_page=100`),
   sendInboxReply: (id: number, message: string) => request(`/inbox/${id}/reply`, { method: 'POST', body: json({ message }) }),
