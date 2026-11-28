@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { Instagram, X } from 'lucide-vue-next'
 import { commandCenterApi, getApiToken, type Workspace } from './lib/api'
 
@@ -93,6 +93,16 @@ async function logout(): Promise<void> {
   connected.value = false
   notice.value = 'Anda sudah keluar.'
 }
+
+watch(workspaceId, async (id) => {
+  if (!id || !getApiToken()) return
+  try {
+    const channels = await commandCenterApi.channels(id)
+    connected.value = channels.data.some((channel) => channel.provider === 'instagram' && channel.status === 'connected')
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Gagal memuat status akun.'
+  }
+})
 
 onMounted(() => {
   void refresh()
