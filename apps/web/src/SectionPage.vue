@@ -62,7 +62,7 @@ const settings=ref<Record<string,boolean>>({push:true,email:false,weekly:true,se
 const reportTypes=ref(['Ringkasan akun','Performa konten','Insight audiens'])
 async function loadWorkspaceSettings(){if(!props.workspaceId)return;try{const result=await commandCenterApi.settings(props.workspaceId);settings.value={...settings.value,...result.data} as Record<string,boolean>}catch(error){feedback.value=error instanceof Error?error.message:'Gagal memuat pengaturan workspace.'}}
 async function saveWorkspaceSettings(){if(!props.workspaceId){feedback.value='Pilih workspace terlebih dahulu.';return}try{await commandCenterApi.updateSettings(props.workspaceId,settings.value);sent.value=true;feedback.value='Pengaturan berhasil disimpan ke database workspace.'}catch(error){feedback.value=error instanceof Error?error.message:'Gagal menyimpan pengaturan.'}}
-watch(()=>props.workspaceId,()=>{if(props.section==='Pengaturan')void loadWorkspaceSettings()})
+watch(()=>[props.workspaceId,props.section],()=>{if(props.section==='Pengaturan')void loadWorkspaceSettings()})
 onMounted(()=>{if(props.section==='Pengaturan')void loadWorkspaceSettings()})
 
 function markAll(){comments.value.forEach(x=>x.unread=false);dms.value.forEach(x=>x.unread=false)}
