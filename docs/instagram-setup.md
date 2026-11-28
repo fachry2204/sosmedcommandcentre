@@ -80,12 +80,17 @@ Meta must be able to reach the callback over public HTTPS. Webhook delivery also
 
 - OAuth authorization, callback, encrypted token storage, account listing/disconnect, inbox persistence, webhook signature verification, and reply API scaffolding are implemented.
 - Live comments/DM delivery requires webhook configuration and approved Meta permissions.
-- Dashboard analytics and the current inbox presentation still contain sample/demo data; they must not be interpreted as live Instagram metrics until the frontend data views are connected to the API and verified against a real test account.
+- Account-level Insights, per-media Insights, follower demographics, and follows/unfollows growth now have live API-backed views. These views show explicit unavailable states rather than substituting demo numbers. They still require a real authorized Instagram Professional account and the appropriate Meta permission access.
+- The main dashboard, Account Analysis, Audience, Growth, and Content Performance pages reuse the live Insights panels. Inbox webhook delivery still depends on Meta webhook configuration and has not been verified against a production account.
 - Instagram token refresh and long-term operational monitoring must be enabled before production use. Do not assume a saved long-lived token will remain valid indefinitely.
+- Audience demographics use `follower_demographics` with `period=lifetime`, `metric_type=total_value`, one `breakdown` (`age`, `gender`, `city`, or `country`), and a supported `timeframe` (`this_week` or `this_month`). Meta may withhold demographic data when the account does not meet its audience threshold; the UI does not invent missing categories.
+- Growth uses the `follows_and_unfollows` account metric. Media Insights requests are throttled in small batches to reduce request bursts and rate-limit risk.
 - Instagram API capabilities and access requirements are controlled by Meta and can change.
 
 ## Official references
 
 - [Instagram API changelog](https://developers.facebook.com/docs/instagram/platform/instagram-api/changelog/)
+- [Instagram account Insights reference](https://developers.facebook.com/docs/graph-api/reference/ig-user/insights/)
+- [Meta Insights API overview](https://developers.facebook.com/docs/insights/overview/)
 - [Instagram webhooks setup](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-instagram/)
 - [Instagram webhook fields](https://developers.facebook.com/docs/graph-api/webhooks/reference/instagram/)
