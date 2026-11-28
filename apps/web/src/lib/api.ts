@@ -12,6 +12,7 @@ export type InstagramMediaInsights = { available: boolean; reason: string | null
 export type InstagramAudienceResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; timeframe?: string; demographics?: Record<string, Array<{ dimension_values: string[]; value: number }>>; unavailable_breakdowns?: Record<string, string>; fetched_at?: string }
 export type InstagramGrowthResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; period?: string; metrics?: Array<{ name: string; period: string; values?: Array<{ value: number | Record<string, unknown>; end_time?: string }>; total_value?: { value: number | Record<string, unknown> } }>; fetched_at?: string }
 export type InstagramInsightResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; period?: string; metrics: Array<{ name: string; period: string; values?: Array<{ value: number | Record<string, unknown>; end_time?: string }>; total_value?: { value: number | Record<string, unknown> } }>; fetched_at?: string }
+export type InboxThread = { thread_id: string; channel_account_id: number; sender_id: string; sender_username: string | null; last_message_at: string | null; message_count: number; unread_count: number; latest_message: InboxItem | null }
 export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
 
 export class ApiError extends Error {
@@ -79,6 +80,8 @@ export const commandCenterApi = {
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
   markInboxRead: (id: number) => request(`/inbox/${id}/read`, { method: 'PATCH' }),
+  inboxThreads: (workspaceId: number) => request<{ data: InboxThread[]; current_page: number; last_page: number; total: number }>(`/inbox/threads?workspace_id=${workspaceId}&per_page=50`),
+  inboxThreadMessages: (workspaceId: number, channelAccountId: number, senderId: string) => request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox/threads/${channelAccountId}/${encodeURIComponent(senderId)}?workspace_id=${workspaceId}&per_page=100`),
   sendInboxReply: (id: number, message: string) => request(`/inbox/${id}/reply`, { method: 'POST', body: json({ message }) }),
   drafts: (workspaceId: number) => request<ApiEnvelope<Draft[]>>(`/drafts?workspace_id=${workspaceId}`),
   createDraft: (input: { workspace_id: number; format: string; title: string; caption?: string }) => request<ApiEnvelope<Draft>>('/drafts', { method: 'POST', body: json(input) }),
