@@ -171,7 +171,7 @@ final class ApiV1Test extends TestCase
 
     public function test_workspace_member_can_list_live_instagram_media(): void
     {
-        Http::fake(['graph.instagram.com/*/ig-media-account/media*' => Http::response(['data' => [
+        \\Illuminate\\Support\\Facades\\Http::fake(['graph.instagram.com/*/ig-media-account/media*' => \\Illuminate\\Support\\Facades\\Http::response(['data' => [
             ['id' => '17890000000000001', 'media_type' => 'IMAGE', 'permalink' => 'https://www.instagram.com/p/test/'],
         ]], 200)]);
 
@@ -191,7 +191,7 @@ final class ApiV1Test extends TestCase
 
     public function test_instagram_media_insights_reject_media_not_owned_by_workspace_account(): void
     {
-        Http::fake(['graph.instagram.com/*/ig-private-account/media*' => Http::response(['data' => [
+        \\Illuminate\\Support\\Facades\\Http::fake(['graph.instagram.com/*/ig-private-account/media*' => \\Illuminate\\Support\\Facades\\Http::response(['data' => [
             ['id' => '17890000000000002'],
         ]], 200)]);
 
