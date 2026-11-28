@@ -39,14 +39,17 @@ async function load() {
   reason.value = ''
   insights.value = {}
   try {
-    const result = await commandCenterApi.instagramMedia(props.workspaceId, 20)
+    const result = await commandCenterApi.instagramMedia(props.workspaceId, 10)
     if (!result.data.available) { reason.value = result.data.reason ?? 'instagram_media_unavailable'; items.value = []; return }
     items.value = result.data.items ?? []
-    const settled = await Promise.allSettled(items.value.map(item => commandCenterApi.instagramMediaInsights(props.workspaceId!, item.id)))
     const next: Record<string, InstagramMediaInsights> = {}
-    settled.forEach((entry, index) => {
-      if (entry.status === 'fulfilled') next[items.value[index].id] = entry.value.data
-    })
+    for (let offset = 0; offset < items.value.length; offset += 3) {
+      const batch = items.value.slice(offset, offset + 3)
+      const settled = await Promise.allSettled(batch.map(item => commandCenterApi.instagramMediaInsights(props.workspaceId!, item.id)))
+      settled.forEach((entry, index) => {
+        if (entry.status === 'fulfilled') next[batch[index].id] = entry.value.data
+      })
+    }
     insights.value = next
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal memuat konten Instagram.'
