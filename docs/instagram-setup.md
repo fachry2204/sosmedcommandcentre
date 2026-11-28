@@ -20,7 +20,7 @@ The redirect URI in Meta App settings must exactly match `META_REDIRECT_URI`.
 4. Request these permissions for the product:
    - `instagram_business_basic`
    - `instagram_business_manage_comments`
-   - `instagram_business_manage_messages`
+   - `instagram_business_manage_messages`, `instagram_business_manage_insights`
 5. Add the Instagram accounts that will be used for development/testing as app testers, and accept the tester invitation from those accounts.
 6. Before serving accounts outside app roles, complete the relevant App Review and Advanced Access requirements.
 
