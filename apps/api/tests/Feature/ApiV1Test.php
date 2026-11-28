@@ -246,4 +246,64 @@ final class ApiV1Test extends TestCase
             ->assertJsonPath('data.metrics.0.name', 'follows_and_unfollows');
     }
 
+
+    public function test_duplicate_instagram_webhook_does_not_reset_read_state(): void
+    {
+        config(['services.meta.app_secret' => 'webhook-test-secret']);
+
+        $user = User::create(['name' => 'Webhook Admin', 'email' => 'webhook@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Webhook Workspace', 'slug' => 'webhook-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        $account = ChannelAccount::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'instagram',
+            'external_account_id' => 'ig-webhook-account',
+            'username' => 'webhook_test',
+            'status' => 'connected',
+            'token_ciphertext' => 'test-token',
+        ]);
+
+        $payload = [
+            'object' => 'instagram',
+            'entry' => [[
+                'id' => 'ig-webhook-account',
+                'time' => now()->timestamp,
+                'changes' => [[
+                    'field' => 'comments',
+                    'value' => [
+                        'id' => 'comment-webhook-1',
+                        'from' => ['id' => 'sender-1', 'username' => 'masivers'],
+                        'text' => 'Halo dari webhook',
+                        'media' => ['id' => 'media-1'],
+                    ],
+                ]],
+            ]],
+        ];
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $signature = 'sha256='.hash_hmac('sha256', $body, 'webhook-test-secret');
+
+        $this->call('POST', '/api/v1/webhooks/instagram', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => $signature,
+        ], $body)->assertOk();
+
+        $item = InboxItem::where('channel_account_id', $account->id)->where('provider_item_id', 'comment-webhook-1')->firstOrFail();
+        $this->actingAs($user)->patchJson('/api/v1/inbox/'.$item->id.'/read')->assertOk();
+
+        $this->call('POST', '/api/v1/webhooks/instagram', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => $signature,
+        ], $body)->assertOk();
+
+        $this->assertDatabaseCount('inbox_items', 1);
+        $this->assertDatabaseHas('inbox_items', [
+            'id' => $item->id,
+            'is_read' => true,
+            'status' => 'unanswered',
+        ]);
+        $this->assertDatabaseHas('provider_webhook_events', [
+            'provider' => 'instagram',
+            'processing_status' => 'processed',
+        ]);
+    }
 }
