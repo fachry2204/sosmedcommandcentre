@@ -33,7 +33,7 @@ final class InstagramOAuthController
             'client_id' => $appId,
             'redirect_uri' => $redirectUri,
             'response_type' => 'code',
-            'scope' => implode(',', ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages']),
+            'scope' => implode(',', ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages', 'instagram_business_manage_insights']),
             'state' => $state,
         ]);
 
