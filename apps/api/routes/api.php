@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
+use App\Http\Controllers\Api\V1\InstagramInsightsController;
 use App\Http\Controllers\Api\V1\InstagramReplyController;
 use App\Http\Controllers\Api\V1\InstagramWebhookController;
 use App\Http\Controllers\Api\V1\ReplyTemplateController;
