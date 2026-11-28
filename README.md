@@ -51,3 +51,8 @@ The Vercel project currently deploys the Vue frontend only. The Laravel API must
 ## Local development
 
 See [Local development](docs/LOCAL_DEVELOPMENT.md), [Plesk deployment](docs/PLESK_DEPLOYMENT.md), [Architecture](docs/ARCHITECTURE.md), and [Product scope](docs/PRODUCT_SCOPE.md).
+
+
+## Instagram Insights API
+
+Endpoint internal `GET /api/v1/insights/instagram` membaca metrik akun profesional melalui Instagram Login Graph API. Parameter: `workspace_id` wajib, `account_id` opsional, `period` (day/week/days_28/month/lifetime/total_over_range), serta `since` dan `until` opsional. Respons selalu membedakan akun belum terhubung, token perlu otorisasi ulang, izin Insights belum tersedia, dan data yang berhasil dibaca. Token tidak pernah dikirim ke browser. Metrik yang diminta dibatasi ke daftar yang didukung endpoint akun; ketersediaan tiap metrik tetap mengikuti tipe akun, periode, versi API, dan izin Meta. Data tidak diganti angka contoh jika API belum tersedia.
