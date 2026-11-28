@@ -77,7 +77,7 @@ export const commandCenterApi = {
   instagramInsights: (workspaceId: number, params: { account_id?: number; period?: string; since?: string; until?: string } = {}) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) }); return request<ApiEnvelope<InstagramInsightResponse>>(`/insights/instagram?${query}`) },
   channels: (workspaceId: number) => request<ApiEnvelope<ChannelAccount[]>>(`/channels?workspace_id=${workspaceId}`),
   disconnectChannel: (id: number) => request(`/channels/${id}`, { method: 'DELETE' }),
-  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number } = {}) => {
+  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number; since?: string; until?: string } = {}) => {
     const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
