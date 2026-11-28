@@ -57,6 +57,7 @@ final class InboxController
             ->where('workspace_id', $workspaceId)
             ->where('type', 'dm')
             ->whereNotNull('sender_id')
+            ->whereNotIn('sender_id', DB::table('channel_accounts')->select('external_account_id')->whereColumn('channel_accounts.id', 'inbox_items.channel_account_id'))
             ->select('channel_account_id', 'sender_id')
             ->selectRaw('MAX(occurred_at) as last_message_at')
             ->selectRaw('COUNT(*) as message_count')
@@ -66,11 +67,19 @@ final class InboxController
             ->paginate($data['per_page'] ?? 30);
 
         $threads = collect($groups->items())->map(function ($group): array {
-            $latest = InboxItem::query()
-                ->with('channelAccount:id,provider,username,display_name')
+            $accountExternalId = DB::table('channel_accounts')->where('id', $group->channel_account_id)->value('external_account_id');
+            $conversationMessages = InboxItem::query()
                 ->where('channel_account_id', $group->channel_account_id)
                 ->where('type', 'dm')
-                ->where('sender_id', $group->sender_id)
+                ->where(function ($query) use ($group, $accountExternalId) {
+                    $query->where('sender_id', $group->sender_id)
+                        ->orWhere(function ($outbound) use ($group, $accountExternalId) {
+                            $outbound->where('sender_id', $accountExternalId)
+                                ->where('context->recipient_id', $group->sender_id);
+                        });
+                });
+            $latest = (clone $conversationMessages)
+                ->with('channelAccount:id,provider,username,display_name')
                 ->orderByDesc('occurred_at')
                 ->first();
 
@@ -78,9 +87,9 @@ final class InboxController
                 'thread_id' => $group->channel_account_id.':'.$group->sender_id,
                 'channel_account_id' => (int) $group->channel_account_id,
                 'sender_id' => $group->sender_id,
-                'sender_username' => $latest?->sender_username,
-                'last_message_at' => $group->last_message_at,
-                'message_count' => (int) $group->message_count,
+                'sender_username' => InboxItem::where('channel_account_id', $group->channel_account_id)->where('type', 'dm')->where('sender_id', $group->sender_id)->value('sender_username'),
+                'last_message_at' => $latest?->occurred_at ?? $group->last_message_at,
+                'message_count' => (clone $conversationMessages)->count(),
                 'unread_count' => (int) $group->unread_count,
                 'latest_message' => $latest,
             ];
