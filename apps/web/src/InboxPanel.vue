@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CheckCheck, Search, Send, RefreshCw, MessageCircle, Instagram } from 'lucide-vue-next'
 import { commandCenterApi, type InboxItem } from './lib/api'
 
@@ -14,6 +14,8 @@ const reply = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const lastSyncedAt = ref<Date | null>(null)
+let refreshTimer: ReturnType<typeof setInterval> | undefined
 const active = computed(() => items.value.find(item => item.id === selectedId.value) ?? items.value[0] ?? null)
 const visible = computed(() => items.value.filter(item => {
   const matchesType = filter.value === 'all' || filter.value === 'unread' || item.type === filter.value
@@ -25,14 +27,17 @@ const unreadCount = computed(() => items.value.filter(item => !item.is_read).len
 const commentCount = computed(() => items.value.filter(item => item.type === 'comment' && !item.is_read).length)
 const dmCount = computed(() => items.value.filter(item => item.type === 'dm' && !item.is_read).length)
 
-async function load() {
+async function load(silent = false) {
   if (!props.workspaceId) { items.value = []; selectedId.value = null; page.value = 1; lastPage.value = 1; return }
-  busy.value = true; error.value = ''
+  if (busy.value) return
+  busy.value = true
+  if (!silent) error.value = ''
   try {
     const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value })
     items.value = result.data
     page.value = result.current_page
     lastPage.value = result.last_page
+    lastSyncedAt.value = new Date()
     if (!items.value.some(item => item.id === selectedId.value)) selectedId.value = items.value[0]?.id ?? null
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat inbox.' }
   finally { busy.value = false }
@@ -64,7 +69,11 @@ async function sendReply() {
   finally { busy.value = false }
 }
 watch(() => props.workspaceId, () => { void load() })
-onMounted(() => { void load() })
+onMounted(() => {
+  void load()
+  refreshTimer = setInterval(() => { if (document.visibilityState === 'visible') void load(true) }, 30000)
+})
+onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 </script>
 
 <template>
@@ -82,7 +91,7 @@ onMounted(() => { void load() })
       <button :class="{active:filter==='dm'}" @click="filter='dm'">DM</button>
       <button :class="{active:filter==='unread'}" @click="filter='unread'">Belum dibaca</button>
     </div>
-    <div class="live-inbox-actions"><button @click="markAllRead" :disabled="!unreadCount">Tandai semua dibaca</button><button @click="load" :disabled="busy"><RefreshCw :size="15"/> Muat ulang</button></div>
+    <div class="live-inbox-actions"><span class="live-inbox-sync">Auto-refresh 30 detik · {{lastSyncedAt ? lastSyncedAt.toLocaleTimeString() : "menunggu"}}</span><button @click="markAllRead" :disabled="!unreadCount">Tandai semua dibaca</button><button @click="load" :disabled="busy"><RefreshCw :size="15"/> Muat ulang</button></div>
   </div>
   <div v-if="!workspaceId" class="live-inbox-empty"><Instagram/> Masuk dan pilih workspace melalui menu Hubungkan Instagram untuk membuka inbox.</div>
   <div v-else class="live-inbox-grid">
@@ -113,5 +122,5 @@ onMounted(() => { void load() })
 </template>
 
 <style scoped>
-.live-inbox{color:#e8edf4}.live-inbox-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.live-inbox-stats article,.live-inbox-detail,.live-inbox-list{background:#111923;border:1px solid #293746;border-radius:14px}.live-inbox-stats article{padding:16px}.live-inbox-stats span,.live-inbox-row em,.live-inbox-footnote{display:block;color:#93a2b4;font-size:12px}.live-inbox-stats strong{display:block;font-size:26px;margin-top:8px}.live-inbox-toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.live-inbox-tabs,.live-inbox-actions{display:flex;gap:8px;flex-wrap:wrap}.live-inbox button{border:1px solid #354657;background:#172330;color:#dce5ef;border-radius:8px;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.live-inbox button:disabled{opacity:.45;cursor:not-allowed}.live-inbox-tabs button.active{border-color:#ff922e;color:#ffb56e;background:#ff922e16}.live-inbox-grid{display:grid;grid-template-columns:minmax(280px, .9fr) minmax(300px,1.1fr);gap:14px;min-height:460px}.live-inbox-list{padding:12px;overflow:auto;max-height:650px}.live-inbox-search{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #344252;border-radius:9px;margin-bottom:10px}.live-inbox-search input{background:none;border:0;outline:0;color:white;width:100%}.live-inbox-row{width:100%;display:flex!important;text-align:left;align-items:center;margin:4px 0;padding:11px!important;border-color:transparent!important;background:transparent!important}.live-inbox-row.chosen{background:#ff922e15!important;border-color:#ff922e55!important}.live-inbox-row.unread .live-inbox-copy b{color:#fff}.live-inbox-avatar{flex:0 0 38px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#26394c;color:#ffb56e;font-size:12px}.live-inbox-copy{min-width:0;flex:1}.live-inbox-copy b,.live-inbox-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-inbox-copy small{font-size:12px;color:#aab7c6;margin:4px 0}.live-inbox-row>i{width:7px;height:7px;border-radius:50%;background:#ff9b3d}.live-inbox-detail{padding:20px}.live-inbox-detail header{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #293746;padding-bottom:14px}.live-inbox-detail header span,.live-inbox-detail>small{font-size:12px;color:#96a6b8}.live-inbox-message{padding:18px;background:#1a2735;border-radius:12px;line-height:1.6;white-space:pre-wrap}.live-inbox-reply{margin-top:24px;display:grid;gap:10px}.live-inbox-reply textarea{min-height:110px;resize:vertical;background:#0b1119;border:1px solid #344252;border-radius:9px;color:#fff;padding:12px}.live-inbox-reply button{justify-self:end;background:#ff922e;color:#1a120a;border:0;font-weight:700}.live-inbox-empty{padding:35px;text-align:center;color:#9aabba;display:grid;place-items:center;gap:10px}.live-inbox-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px;font-size:11px;color:#9aabba}.live-inbox-pagination button{padding:6px 9px;font-size:11px}.live-inbox-error{color:#ff9aa6}.live-inbox-notice{color:#8ee5bb}.live-inbox-footnote{margin-top:14px;line-height:1.6}@media(max-width:760px){.live-inbox-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.live-inbox-grid{grid-template-columns:1fr}.live-inbox-list{max-height:380px}}
+.live-inbox{color:#e8edf4}.live-inbox-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.live-inbox-stats article,.live-inbox-detail,.live-inbox-list{background:#111923;border:1px solid #293746;border-radius:14px}.live-inbox-stats article{padding:16px}.live-inbox-stats span,.live-inbox-row em,.live-inbox-footnote{display:block;color:#93a2b4;font-size:12px}.live-inbox-stats strong{display:block;font-size:26px;margin-top:8px}.live-inbox-sync{align-self:center;color:#93a2b4;font-size:11px}.live-inbox-toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.live-inbox-tabs,.live-inbox-actions{display:flex;gap:8px;flex-wrap:wrap}.live-inbox button{border:1px solid #354657;background:#172330;color:#dce5ef;border-radius:8px;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.live-inbox button:disabled{opacity:.45;cursor:not-allowed}.live-inbox-tabs button.active{border-color:#ff922e;color:#ffb56e;background:#ff922e16}.live-inbox-grid{display:grid;grid-template-columns:minmax(280px, .9fr) minmax(300px,1.1fr);gap:14px;min-height:460px}.live-inbox-list{padding:12px;overflow:auto;max-height:650px}.live-inbox-search{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #344252;border-radius:9px;margin-bottom:10px}.live-inbox-search input{background:none;border:0;outline:0;color:white;width:100%}.live-inbox-row{width:100%;display:flex!important;text-align:left;align-items:center;margin:4px 0;padding:11px!important;border-color:transparent!important;background:transparent!important}.live-inbox-row.chosen{background:#ff922e15!important;border-color:#ff922e55!important}.live-inbox-row.unread .live-inbox-copy b{color:#fff}.live-inbox-avatar{flex:0 0 38px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#26394c;color:#ffb56e;font-size:12px}.live-inbox-copy{min-width:0;flex:1}.live-inbox-copy b,.live-inbox-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-inbox-copy small{font-size:12px;color:#aab7c6;margin:4px 0}.live-inbox-row>i{width:7px;height:7px;border-radius:50%;background:#ff9b3d}.live-inbox-detail{padding:20px}.live-inbox-detail header{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #293746;padding-bottom:14px}.live-inbox-detail header span,.live-inbox-detail>small{font-size:12px;color:#96a6b8}.live-inbox-message{padding:18px;background:#1a2735;border-radius:12px;line-height:1.6;white-space:pre-wrap}.live-inbox-reply{margin-top:24px;display:grid;gap:10px}.live-inbox-reply textarea{min-height:110px;resize:vertical;background:#0b1119;border:1px solid #344252;border-radius:9px;color:#fff;padding:12px}.live-inbox-reply button{justify-self:end;background:#ff922e;color:#1a120a;border:0;font-weight:700}.live-inbox-empty{padding:35px;text-align:center;color:#9aabba;display:grid;place-items:center;gap:10px}.live-inbox-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px;font-size:11px;color:#9aabba}.live-inbox-pagination button{padding:6px 9px;font-size:11px}.live-inbox-error{color:#ff9aa6}.live-inbox-notice{color:#8ee5bb}.live-inbox-footnote{margin-top:14px;line-height:1.6}@media(max-width:760px){.live-inbox-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.live-inbox-grid{grid-template-columns:1fr}.live-inbox-list{max-height:380px}}
 </style>
