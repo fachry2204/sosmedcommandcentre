@@ -64,7 +64,7 @@ export const commandCenterApi = {
   workspaces: () => request<ApiEnvelope<Workspace[]>>('/workspaces'),
   channels: (workspaceId: number) => request<ApiEnvelope<ChannelAccount[]>>(`/channels?workspace_id=${workspaceId}`),
   disconnectChannel: (id: number) => request(`/channels/${id}`, { method: 'DELETE' }),
-  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number } = {}) => {
+  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number } = {}) => {
     const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
