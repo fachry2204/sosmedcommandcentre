@@ -42,6 +42,8 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);
+        Route::get('/inbox/threads', [InboxController::class, 'threads']);
+        Route::get('/inbox/threads/{channelAccount}/{senderId}', [InboxController::class, 'threadMessages']);
         Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
         Route::post('/inbox/{item}/reply', [InstagramReplyController::class, 'send']);
         Route::get('/drafts', [DraftController::class, 'index']);
