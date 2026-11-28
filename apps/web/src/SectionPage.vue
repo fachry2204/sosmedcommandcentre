@@ -4,7 +4,7 @@ import InboxPanel from './InboxPanel.vue'
 import DraftPanel from './DraftPanel.vue'
 import TemplatePanel from './TemplatePanel.vue'
 import ReportPanel from './ReportPanel.vue'
-import InstagramInsightsPanel from './InstagramInsightsPanel.vue'
+import InstagramInsightsPanel from './InstagramInsightsPanel.vue'\nimport InstagramMediaPanel from './InstagramMediaPanel.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
 const props=defineProps<{section:string;platform?:string;workspaceId?:number|null}>()
@@ -93,7 +93,7 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div v-if="showDateEditor" class="date-editor"><label>Dari <input type="date" v-model="dateFrom"/></label><label>Sampai <input type="date" v-model="dateTo"/></label><button class="section-primary-btn" @click="showDateEditor=false">Terapkan</button></div>
 <template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
 <template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null"/></template>
-<template v-else-if="section==='Konten & Performa'"><DraftPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
 <!-- Legacy visual reference retained below until live media publishing and insights are available. -->
 <template v-else-if="section==='Konten & Performa (demo)'">
 <div class="section-stats"><div class="section-stat"><span>Total Konten</span><b>2.416</b><small>Seluruh format</small></div><div class="section-stat"><span>Dipublikasikan</span><b>18</b><small>Dalam 7 hari</small></div><div class="section-stat"><span>Total Views</span><b>915K</b><small class="positive">↑ 16,2%</small></div><div class="section-stat"><span>Rata-rata Engagement</span><b>7,05%</b><small class="positive">↑ 0,8%</small></div></div>
@@ -125,6 +125,6 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div v-if="showCreateModal" class="modal-backdrop" @click.self="showCreateModal=false"><div class="action-modal"><button class="modal-close" @click="showCreateModal=false">×</button><h2>Buat Draft Konten</h2><p>Tambahkan contoh konten ke daftar D’MASIV.</p><label>Judul konten</label><input v-model="draftTitle" placeholder="Contoh: Teaser single terbaru"/><label>Format konten</label><select v-model="draftType"><option>Reels</option><option>Carousel</option><option>Foto</option><option>Story</option></select><div class="modal-actions"><button class="section-outline-btn" @click="showCreateModal=false">Batal</button><button class="section-primary-btn" @click="createPost"><Plus :size="15"/> Simpan Draft</button></div></div></div>
 <div v-if="detailPost" class="modal-backdrop" @click.self="detailPost=null"><div class="action-modal post-modal"><button class="modal-close" @click="detailPost=null">×</button><img :src="detailPost.image"/><h2>{{detailPost.title}}</h2><p>{{detailPost.type}} · {{detailPost.date}}</p><div class="report-kpis"><div><span>Views</span><b>{{detailPost.views}}</b></div><div><span>Reach</span><b>{{detailPost.reach}}</b></div><div><span>Likes</span><b>{{detailPost.likes}}</b></div><div><span>Comments</span><b>{{detailPost.comments}}</b></div></div><button class="section-primary-btn" @click="detailPost=null">Tutup</button></div></div>
 <div v-if="feedback" class="feedback-toast"><span>{{feedback}}</span><button @click="feedback=''">×</button></div>
-<div class="sample-disclaimer"><i/> Seluruh angka, interaksi, dan akun pada halaman ini adalah data simulasi untuk preview. Integrasi API {{platformName}} belum diaktifkan.</div>
+<div v-if="['Audiens','Pertumbuhan'].includes(section)" class="sample-disclaimer"><i/> Data pada halaman ini masih simulasi dan belum berasal dari Insights live Instagram.</div>
 </div>
 </template>
