@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\ChannelAccountController;
 use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
+use App\Http\Controllers\Api\V1\ConversationManagementController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
 use App\Http\Controllers\Api\V1\InstagramInsightsController;
 use App\Http\Controllers\Api\V1\InstagramAudienceController;
@@ -41,7 +42,12 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
-        Route::get('/inbox', [InboxController::class, 'index']);\n        Route::get('/inbox/members', [ConversationManagementController::class, 'members']);\n        Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);\n        Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);\n        Route::get('/inbox/{item}/notes', [ConversationManagementController::class, 'notes']);\n        Route::post('/inbox/{item}/notes', [ConversationManagementController::class, 'storeNote']);
+        Route::get('/inbox', [InboxController::class, 'index']);
+        Route::get('/inbox/members', [ConversationManagementController::class, 'members']);
+        Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);
+        Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);
+        Route::get('/inbox/{item}/notes', [ConversationManagementController::class, 'notes']);
+        Route::post('/inbox/{item}/notes', [ConversationManagementController::class, 'storeNote']);
         Route::get('/inbox/threads', [InboxController::class, 'threads']);
         Route::get('/inbox/threads/{channelAccount}/{senderId}', [InboxController::class, 'threadMessages']);
         Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
