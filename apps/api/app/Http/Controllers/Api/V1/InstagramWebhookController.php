@@ -70,7 +70,11 @@ final class InstagramWebhookController
 
             foreach ($events as $event) {
                 $eventKey = hash('sha256', $accountId.'|'.$event['type'].'|'.$event['id']);
-                DB::table('provider_webhook_events')->insertOrIgnore([
+                if ($event['id'] === '') {
+                    continue;
+                }
+
+                $inserted = DB::table('provider_webhook_events')->insertOrIgnore([
                     'channel_account_id' => $account?->id,
                     'provider' => 'instagram',
                     'event_key' => $eventKey,
@@ -81,26 +85,31 @@ final class InstagramWebhookController
                     'updated_at' => now(),
                 ]);
 
-                if (!$account || $event['id'] === '') {
+                // Meta may retry webhook deliveries. Only the first delivery may create
+                // an inbox row; retries must never reset read/replied state.
+                if (!$account || $inserted !== 1) {
                     continue;
                 }
 
-                InboxItem::updateOrCreate(
-                    ['channel_account_id' => $account->id, 'provider_item_id' => $event['id']],
-                    [
-                        'workspace_id' => $account->workspace_id,
-                        'type' => $event['type'],
-                        'conversation_id' => $event['context']['conversation_id'] ?? null,
-                        'sender_id' => $event['sender_id'],
-                        'sender_username' => $event['sender_username'],
-                        'body' => $event['body'],
-                        'context' => $event['context'],
-                        'raw_payload' => $event,
-                        'status' => 'unanswered',
-                        'is_read' => false,
-                        'occurred_at' => $event['occurred_at'],
-                    ]
-                );
+                InboxItem::create([
+                    'workspace_id' => $account->workspace_id,
+                    'channel_account_id' => $account->id,
+                    'provider_item_id' => $event['id'],
+                    'type' => $event['type'],
+                    'conversation_id' => $event['context']['conversation_id'] ?? null,
+                    'sender_id' => $event['sender_id'],
+                    'sender_username' => $event['sender_username'],
+                    'body' => $event['body'],
+                    'context' => $event['context'],
+                    'raw_payload' => $event,
+                    'status' => 'unanswered',
+                    'is_read' => false,
+                    'occurred_at' => $event['occurred_at'],
+                ]);
+
+                DB::table('provider_webhook_events')
+                    ->where('event_key', $eventKey)
+                    ->update(['processing_status' => 'processed', 'processed_at' => now(), 'updated_at' => now()]);
             }
         }
 
