@@ -35,8 +35,6 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
         Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
         Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
-        Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
-        Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
