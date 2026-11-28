@@ -19,6 +19,22 @@ Unified workspace for monitoring and responding to social interactions across su
 - Instagram webhook verification and signature validation.
 - Workspace-scoped endpoints for inbox items, content drafts, reply templates and settings.
 
+## Workspace features
+
+- Inbox reads workspace-scoped interactions from the Laravel API, supports comment/DM/unread filters, search, read status and reply requests.
+- Content workspace stores drafts in MySQL and supports internal scheduling metadata and archiving. It does not publish posts to Instagram yet.
+- Reply templates are stored per workspace and can be copied for agent use. Automated moderation/auto-replies are not enabled.
+- Workspace notification preferences are persisted through the settings API.
+- Reports export stored inbox interactions and content drafts to CSV. These exports are not Instagram Insights reports.
+- Connected Instagram accounts are listed with connection state and token expiry metadata.
+
+## Data integrity and limitations
+
+- The dashboard's legacy overview cards, audience analytics and growth charts still contain sample/demo values and are labelled as sample data.
+- Inbox and report data become live only after the Meta app is configured, OAuth is completed, required permissions are approved, and webhook events are received.
+- The Inbox UI currently loads up to 100 latest records per workspace; pagination controls are a follow-up task.
+- Internal scheduled timestamps are not a publishing scheduler. Publishing remains disabled until Meta publishing permissions and media workflows are implemented and tested.
+
 ## Product principles
 
 - Separate Instagram and WhatsApp inboxes; unified overview is allowed.
