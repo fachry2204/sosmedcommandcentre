@@ -1,0 +1,82 @@
+name: Plesk server preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate deployment secrets
+        shell: bash
+        env:
+          PLESK_HOST: ${{ secrets.PLESK_HOST }}
+          PLESK_PORT: ${{ secrets.PLESK_PORT }}
+          PLESK_USER: ${{ secrets.PLESK_USER }}
+          PLESK_SSH_KEY: ${{ secrets.PLESK_SSH_KEY }}
+          PLESK_KNOWN_HOSTS: ${{ secrets.PLESK_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for name in PLESK_HOST PLESK_PORT PLESK_USER PLESK_SSH_KEY PLESK_KNOWN_HOSTS; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing repository secret: $name"
+              exit 1
+            fi
+          done
+          if ! [[ "$PLESK_PORT" =~ ^[0-9]+$ ]] || (( PLESK_PORT < 1 || PLESK_PORT > 65535 )); then
+            echo "::error::PLESK_PORT must be a valid TCP port."
+            exit 1
+          fi
+
+      - name: Inspect server (read only)
+        shell: bash
+        env:
+          PLESK_HOST: ${{ secrets.PLESK_HOST }}
+          PLESK_PORT: ${{ secrets.PLESK_PORT }}
+          PLESK_USER: ${{ secrets.PLESK_USER }}
+          PLESK_SSH_KEY: ${{ secrets.PLESK_SSH_KEY }}
+          PLESK_KNOWN_HOSTS: ${{ secrets.PLESK_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$PLESK_SSH_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$PLESK_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_ed25519" -p "$PLESK_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            "$PLESK_USER@$PLESK_HOST" 'bash -s' <<'REMOTE'
+          set -u
+          echo "=== IDENTITY ==="
+          id
+          printf 'Home: %s\n' "$HOME"
+          printf 'Working directory: '; pwd
+          echo "=== OS ==="
+          (grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release 2>/dev/null || uname -a) || true
+          echo "=== RUNTIMES ==="
+          for cmd in php composer node npm git; do
+            if command -v "$cmd" >/dev/null 2>&1; then
+              case "$cmd" in
+                php) printf 'php: '; php -v | head -n 1 ;;
+                composer) printf 'composer: '; composer --version 2>&1 | head -n 1 ;;
+                node) printf 'node: '; node --version ;;
+                npm) printf 'npm: '; npm --version ;;
+                git) printf 'git: '; git --version ;;
+              esac
+            else
+              printf '%s: NOT FOUND IN PATH\n' "$cmd"
+            fi
+          done
+          echo "=== PHP EXTENSIONS ==="
+          php -m 2>/dev/null | grep -Ei '^(bcmath|ctype|curl|fileinfo|mbstring|openssl|pdo|pdo_mysql|tokenizer|xml|redis)$' || true
+          echo "=== DISK ==="
+          df -h "$HOME" 2>/dev/null || true
+          echo "=== MEMORY ==="
+          free -h 2>/dev/null || true
+          echo "=== PREFLIGHT COMPLETE: NO CHANGES MADE ==="
+          REMOTE
