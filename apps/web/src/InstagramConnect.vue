@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { Instagram, X } from 'lucide-vue-next'
 import { commandCenterApi, getApiToken, type Workspace } from './lib/api'
 
+const emit = defineEmits<{ (event: 'workspace-change', id: number | null): void }>()
 const open = ref(false)
 const mode = ref<'login' | 'register'>('login')
 const email = ref('')
@@ -90,11 +91,14 @@ async function disconnect(): Promise<void> {
 async function logout(): Promise<void> {
   await commandCenterApi.logout()
   workspaces.value = []
+  workspaceId.value = null
+  emit('workspace-change', null)
   connected.value = false
   notice.value = 'Anda sudah keluar.'
 }
 
 watch(workspaceId, async (id) => {
+  emit('workspace-change', id)
   if (!id || !getApiToken()) return
   try {
     const channels = await commandCenterApi.channels(id)
