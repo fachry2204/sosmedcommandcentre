@@ -90,8 +90,8 @@ final class InstagramAudienceController
             'since' => ['required', 'date_format:Y-m-d'],
             'until' => ['required', 'date_format:Y-m-d', 'after_or_equal:since'],
         ]);
-        $since = strtotime($range['since'].' 00:00:00 UTC');
-        $until = strtotime($range['until'].' 23:59:59 UTC');
+        $since = strtotime($range['since'].' 00:00:00 '.config('app.timezone'));
+        $until = strtotime($range['until'].' 23:59:59 '.config('app.timezone'));
         abort_if(($until - $since) > 366 * 86400, 422, 'Rentang pertumbuhan maksimal 366 hari.');
         $period = 'day';
         try {
