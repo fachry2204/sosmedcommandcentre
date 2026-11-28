@@ -99,11 +99,11 @@ final class ApiV1Test extends TestCase
         $this->actingAs($user)
             ->putJson('/api/v1/settings', [
                 'workspace_id' => $workspace->id,
-                'settings' => ['notifications.email' => true, 'notifications.weekly' => false],
+                'settings' => ['email' => true, 'weekly' => false],
             ])
             ->assertOk()
-            ->assertJsonPath('data.notifications.email', true)
-            ->assertJsonPath('data.notifications.weekly', false);
+            ->assertJsonPath('data.email', true)
+            ->assertJsonPath('data.weekly', false);
 
         $this->actingAs($user)
             ->getJson('/api/v1/settings?workspace_id='.$workspace->id)
