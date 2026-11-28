@@ -94,7 +94,7 @@ async function load(silent = false) {
     page.value = result.current_page
     lastPage.value = result.last_page
     lastSyncedAt.value = new Date()
-    await loadThreads()
+    await Promise.all([loadThreads(), loadManagementData()])
     if (!items.value.some(item => item.id === selectedId.value)) selectedId.value = items.value[0]?.id ?? null
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat inbox.' }
   finally { busy.value = false }
@@ -122,7 +122,7 @@ async function sendReply() {
     active.value.status = 'answered'
     notice.value = 'Balasan berhasil dikirim ke API Instagram.'
     reply.value = ''
-    await Promise.all([load(), loadManagementData()])
+    await load()
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Balasan gagal dikirim.' }
   finally { sendingReply.value = false }
 }
