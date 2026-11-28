@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CheckCheck, Search, Send, RefreshCw, MessageCircle, Instagram } from 'lucide-vue-next'
 import { commandCenterApi, type InboxItem, type InboxThread, type InboxNote, type WorkspaceMember } from './lib/api'
 
-const props = defineProps<{ workspaceId: number | null; platform: string }>()
+const props = defineProps<{ workspaceId: number | null; platform: string; dateRange: { since: string; until: string; label: string } }>()
 const items = ref<InboxItem[]>([])
 const threads = ref<InboxThread[]>([])
 const threadMessages = ref<InboxItem[]>([])
@@ -89,7 +89,7 @@ async function load(silent = false) {
   busy.value = true
   if (!silent) error.value = ''
   try {
-    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value })
+    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value, since: props.dateRange.since, until: props.dateRange.until })
     items.value = result.data
     page.value = result.current_page
     lastPage.value = result.last_page
@@ -127,6 +127,7 @@ async function sendReply() {
   finally { sendingReply.value = false }
 }
 watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; inboxSummary.value = { total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0 }; void load(); void loadManagementData() })
+watch(() => [props.dateRange.since, props.dateRange.until], () => { page.value = 1; void load() })
 watch(() => active.value?.id, id => { if (id) void loadNotes(id) })
 onMounted(() => {
   void load()
