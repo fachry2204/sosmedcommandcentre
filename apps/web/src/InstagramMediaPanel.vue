@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramMedia, type InstagramMediaInsights } from './lib/api'
 
-const props = defineProps<{ workspaceId: number | null }>()
+const props = defineProps<{ workspaceId: number | null; dateRange: { since: string; until: string; label: string } }>()
 const items = ref<InstagramMedia[]>([])
 const insights = ref<Record<string, InstagramMediaInsights>>({})
 const loading = ref(false)
@@ -10,7 +10,10 @@ const error = ref('')
 const reason = ref('')
 const selected = ref('Semua')
 const filters = ['Semua', 'Reels / Video', 'Foto', 'Carousel']
+const dayKey = (value?: string) => value ? new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value)) : ''
 const filtered = computed(() => items.value.filter(item => {
+  const day = dayKey(item.timestamp)
+  if (!day || day < props.dateRange.since || day > props.dateRange.until) return false
   if (selected.value === 'Reels / Video') return item.media_type === 'VIDEO'
   if (selected.value === 'Foto') return item.media_type === 'IMAGE'
   if (selected.value === 'Carousel') return item.media_type === 'CAROUSEL_ALBUM'
@@ -39,16 +42,29 @@ async function load() {
   reason.value = ''
   insights.value = {}
   try {
-    const result = await commandCenterApi.instagramMedia(props.workspaceId, 10)
-    if (!result.data.available) { reason.value = result.data.reason ?? 'instagram_media_unavailable'; items.value = []; return }
-    items.value = result.data.items ?? []
+    const collected: InstagramMedia[] = []
+    let after: string | undefined
+    let hasMore = true
+    while (hasMore) {
+      const page = await commandCenterApi.instagramMedia(props.workspaceId, 50, after)
+      if (!page.data.available) { reason.value = page.data.reason ?? 'instagram_media_unavailable'; items.value = []; return }
+      const pageItems = page.data.items ?? []
+      collected.push(...pageItems)
+      const dated = pageItems.map(item => dayKey(item.timestamp)).filter(Boolean)
+      const oldest = dated.sort()[0]
+      if (!pageItems.length || (oldest && oldest < props.dateRange.since)) break
+      hasMore = Boolean(page.data.paging?.next && page.data.paging.after)
+      after = page.data.paging?.after ?? undefined
+    }
+    items.value = collected.filter(item => {
+      const day = dayKey(item.timestamp)
+      return day && day >= props.dateRange.since && day <= props.dateRange.until
+    })
     const next: Record<string, InstagramMediaInsights> = {}
     for (let offset = 0; offset < items.value.length; offset += 3) {
       const batch = items.value.slice(offset, offset + 3)
       const settled = await Promise.allSettled(batch.map(item => commandCenterApi.instagramMediaInsights(props.workspaceId!, item.id)))
-      settled.forEach((entry, index) => {
-        if (entry.status === 'fulfilled') next[batch[index].id] = entry.value.data
-      })
+      settled.forEach((entry, index) => { if (entry.status === 'fulfilled') next[batch[index].id] = entry.value.data })
     }
     insights.value = next
   } catch (cause) {
@@ -57,14 +73,13 @@ async function load() {
     loading.value = false
   }
 }
-watch(() => props.workspaceId, () => void load())
-onMounted(() => void load())
+watch(() => [props.workspaceId, props.dateRange.since, props.dateRange.until], () => void load(), { immediate: true })
 </script>
 
 <template>
   <section class="media-performance">
     <header class="media-head">
-      <div><span class="media-eyebrow">INSTAGRAM · DATA LIVE</span><h2>Performa Konten</h2><p>Postingan terbaru dan metrik Insights langsung dari Meta.</p></div>
+      <div><span class="media-eyebrow">INSTAGRAM · DATA LIVE</span><h2>Performa Konten</h2><p>Konten pada {{ dateRange.label }} dan metrik Insights langsung dari Meta.</p></div>
       <button class="media-refresh" :disabled="loading" @click="load">{{ loading ? 'Memuat…' : '↻ Refresh' }}</button>
     </header>
     <div class="media-filters"><button v-for="filter in filters" :key="filter" :class="{ active: selected === filter }" @click="selected = filter">{{ filter }}</button></div>
