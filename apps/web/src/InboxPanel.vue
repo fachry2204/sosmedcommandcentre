@@ -122,10 +122,11 @@ async function sendReply() {
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Balasan gagal dikirim.' }
   finally { busy.value = false }
 }
-watch(() => props.workspaceId, () => { void load(); members.value = []; notes.value = [] })
+watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; void load(); void loadManagementData() })
 watch(() => active.value?.id, id => { if (id) void loadNotes(id) })
 onMounted(() => {
   void load()
+  void loadManagementData()
   refreshTimer = setInterval(() => { if (document.visibilityState === 'visible') void load(true) }, 30000)
 })
 onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
