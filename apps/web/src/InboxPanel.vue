@@ -6,7 +6,11 @@ import { commandCenterApi, type InboxItem, type InboxThread, type InboxNote, typ
 const props = defineProps<{ workspaceId: number | null; platform: string }>()
 const items = ref<InboxItem[]>([])
 const threads = ref<InboxThread[]>([])
-const threadMessages = ref<InboxItem[]>([])\nconst members = ref<WorkspaceMember[]>([])\nconst notes = ref<InboxNote[]>([])\nconst noteDraft = ref('')\nconst operatorStats = ref<Array<{ user_id: number | null; name: string; total: number; resolved: number }>>([])
+const threadMessages = ref<InboxItem[]>([])
+const members = ref<WorkspaceMember[]>([])
+const notes = ref<InboxNote[]>([])
+const noteDraft = ref('')
+const operatorStats = ref<Array<{ user_id: number | null; name: string; total: number; resolved: number }>>([])
 const showThreads = ref(false)
 const selectedThread = ref<InboxThread | null>(null)
 const selectedId = ref<number | null>(null)
@@ -31,7 +35,36 @@ const unreadCount = computed(() => items.value.filter(item => !item.is_read).len
 const commentCount = computed(() => items.value.filter(item => item.type === 'comment' && !item.is_read).length)
 const dmCount = computed(() => items.value.filter(item => item.type === 'dm' && !item.is_read).length)
 
-async function loadManagementData() {\n  if (!props.workspaceId) return\n  try {\n    const [memberResult, statsResult] = await Promise.all([commandCenterApi.inboxMembers(props.workspaceId), commandCenterApi.inboxStats(props.workspaceId)])\n    members.value = memberResult.data\n    operatorStats.value = statsResult.data.operators\n  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat data operator.' }\n}\nasync function loadNotes(itemId: number) {\n  if (!props.workspaceId) return\n  try { notes.value = (await commandCenterApi.inboxNotes(itemId, props.workspaceId)).data }\n  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat catatan internal.' }\n}\nasync function saveManagement(field: 'assigned_to' | 'priority' | 'workflow_status', value: number | null | string) {\n  if (!active.value || !props.workspaceId) return\n  try {\n    const result = await commandCenterApi.updateInboxManagement(active.value.id, props.workspaceId, { [field]: value } as { assigned_to?: number | null; priority?: string; workflow_status?: string })\n    Object.assign(active.value, result.data)\n    await loadManagementData()\n    notice.value = 'Pengaturan percakapan berhasil disimpan.'\n  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menyimpan pengaturan percakapan.' }\n}\nasync function addNote() {\n  if (!active.value || !props.workspaceId || !noteDraft.value.trim()) return\n  try {\n    const result = await commandCenterApi.addInboxNote(active.value.id, props.workspaceId, noteDraft.value.trim())\n    notes.value.push(result.data); noteDraft.value = ''\n  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menyimpan catatan internal.' }\n}\nasync function loadThreads() {
+async function loadManagementData() {
+  if (!props.workspaceId) return
+  try {
+    const [memberResult, statsResult] = await Promise.all([commandCenterApi.inboxMembers(props.workspaceId), commandCenterApi.inboxStats(props.workspaceId)])
+    members.value = memberResult.data
+    operatorStats.value = statsResult.data.operators
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat data operator.' }
+}
+async function loadNotes(itemId: number) {
+  if (!props.workspaceId) return
+  try { notes.value = (await commandCenterApi.inboxNotes(itemId, props.workspaceId)).data }
+  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal memuat catatan internal.' }
+}
+async function saveManagement(field: 'assigned_to' | 'priority' | 'workflow_status', value: number | null | string) {
+  if (!active.value || !props.workspaceId) return
+  try {
+    const result = await commandCenterApi.updateInboxManagement(active.value.id, props.workspaceId, { [field]: value } as { assigned_to?: number | null; priority?: string; workflow_status?: string })
+    Object.assign(active.value, result.data)
+    await loadManagementData()
+    notice.value = 'Pengaturan percakapan berhasil disimpan.'
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menyimpan pengaturan percakapan.' }
+}
+async function addNote() {
+  if (!active.value || !props.workspaceId || !noteDraft.value.trim()) return
+  try {
+    const result = await commandCenterApi.addInboxNote(active.value.id, props.workspaceId, noteDraft.value.trim())
+    notes.value.push(result.data); noteDraft.value = ''
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menyimpan catatan internal.' }
+}
+async function loadThreads() {
   if (!props.workspaceId) return
   try {
     const result = await commandCenterApi.inboxThreads(props.workspaceId)
@@ -89,7 +122,8 @@ async function sendReply() {
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Balasan gagal dikirim.' }
   finally { busy.value = false }
 }
-watch(() => props.workspaceId, () => { void load(); members.value = []; notes.value = [] })\nwatch(() => active.value?.id, id => { if (id) void loadNotes(id) })
+watch(() => props.workspaceId, () => { void load(); members.value = []; notes.value = [] })
+watch(() => active.value?.id, id => { if (id) void loadNotes(id) })
 onMounted(() => {
   void load()
   refreshTimer = setInterval(() => { if (document.visibilityState === 'visible') void load(true) }, 30000)
