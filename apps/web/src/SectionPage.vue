@@ -98,7 +98,7 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div class="section-page">
 <header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><span class="section-outline-btn"><CalendarDays :size="16"/> {{dateRange.label}}</span></div></header>
 
-<template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
+<template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'" :date-range="dateRange"/></template>
 <template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/></template>
 <template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
 <!-- Legacy visual reference retained below until live media publishing and insights are available. -->
