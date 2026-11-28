@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import SectionPage from './SectionPage.vue'
+import InstagramConnect from './InstagramConnect.vue'
 import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
 type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
 const accounts:Account[]=[
@@ -52,7 +53,7 @@ onUnmounted(()=>window.removeEventListener('hashchange',syncHash))
   <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge">{{item.badge}}</b></button></nav>
   <div class="sidebar-wave"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="M0 64 C45 5 60 100 112 56 S190 12 230 48 S270 68 300 20" fill="none" stroke="#ff7a18" stroke-width="2"/><path d="M0 77 C45 25 70 110 120 70 S200 35 245 65 S280 76 300 42" fill="none" stroke="#ffad33" stroke-width="1.5"/></svg></div>
   <div class="ig-account-mini"><img :src="account.avatar"/><div><strong>{{account.handle}}</strong><small>{{account.name}}</small><span><i></i> Terhubung (simulasi)</span></div></div>
-  <button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
+  <InstagramConnect/><button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
 <main class="ig-main">
 <header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{range}}</b><small>20 Nov – 26 Nov 2026</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in ['Hari Ini','7 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir']" @click="range=r;showRange=false">{{r}}</button></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><img class="top-avatar" :src="account.avatar"/></header>
