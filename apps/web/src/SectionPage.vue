@@ -26,7 +26,8 @@ const subtitleMap=computed<Record<string,string>>(()=>({
 }))
 const tab=ref('Komentar'), search=ref(''), selected=ref(0), reply=ref(''), sent=ref(false), period=ref('7 hari'), dateFrom=ref('2026-11-20'), dateTo=ref('2026-11-26'), showFilter=ref(false), reportReady=ref(false)
 const contentFilter=ref('Semua Konten'), showCreateModal=ref(false), draftTitle=ref(''), draftType=ref('Reels'), detailPost=ref<any>(null), feedback=ref(''), showDateEditor=ref(false), settingsSection=ref('Akun Media Sosial'), showTemplateModal=ref(false), templateName=ref(''), templateText=ref('')
-const comments=ref([
+type CommentItem={id:number;user:string;avatar:string;time:string;post:string;text:string;unread:boolean;reply?:string}
+const comments=ref<CommentItem[]>([
 {id:1,user:'musikindonesia_id',avatar:'https://i.pravatar.cc/100?img=13',time:'2 menit lalu',post:'Cuplikan konser Jakarta',text:'Keren banget penampilannya! Lagu ini selalu punya tempat di hati 🔥',unread:true},
 {id:2,user:'masivers_official',avatar:'https://i.pravatar.cc/100?img=14',time:'5 menit lalu',post:'Foto bersama Masivers',text:'Mantap abang! Ditunggu konser berikutnya 👏',unread:true},
 {id:3,user:'dimaspratama__',avatar:'https://i.pravatar.cc/100?img=15',time:'7 menit lalu',post:'Behind the song',text:'Boleh sharing cerita di balik lagu ini?',unread:true},
