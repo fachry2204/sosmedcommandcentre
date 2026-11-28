@@ -206,4 +206,44 @@ final class ApiV1Test extends TestCase
         $this->actingAs($user)->getJson('/api/v1/instagram/media/17890000000000003/insights?workspace_id='.$workspace->id)
             ->assertNotFound();
     }
+    public function test_workspace_member_can_read_live_instagram_audience_demographics(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['graph.instagram.com/*' => \Illuminate\Support\Facades\Http::response(['data' => [
+            ['total_value' => ['breakdowns' => [['results' => [['dimension_values' => ['this_month', '25-34'], 'value' => 45]]]]]],
+        ]], 200)]);
+
+        $user = User::create(['name' => 'Audience Admin', 'email' => 'audience@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Audience Workspace', 'slug' => 'audience-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        ChannelAccount::create([
+            'workspace_id' => $workspace->id, 'provider' => 'instagram', 'external_account_id' => 'ig-audience-account',
+            'username' => 'audience_test', 'status' => 'connected', 'token_ciphertext' => 'test-token',
+        ]);
+
+        $this->actingAs($user)->getJson('/api/v1/instagram/audience?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.available', true)
+            ->assertJsonPath('data.demographics.age.0.value', 45);
+    }
+
+    public function test_workspace_member_can_read_live_instagram_follower_growth(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['graph.instagram.com/*' => \Illuminate\Support\Facades\Http::response(['data' => [
+            ['name' => 'follows_and_unfollows', 'period' => 'day', 'values' => [['value' => ['follows' => 12, 'unfollows' => 3], 'end_time' => '2026-11-28T00:00:00+0000']]],
+        ]], 200)]);
+
+        $user = User::create(['name' => 'Growth Admin', 'email' => 'growth@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Growth Workspace', 'slug' => 'growth-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        ChannelAccount::create([
+            'workspace_id' => $workspace->id, 'provider' => 'instagram', 'external_account_id' => 'ig-growth-account',
+            'username' => 'growth_test', 'status' => 'connected', 'token_ciphertext' => 'test-token',
+        ]);
+
+        $this->actingAs($user)->getJson('/api/v1/instagram/growth?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.available', true)
+            ->assertJsonPath('data.metrics.0.name', 'follows_and_unfollows');
+    }
+
 }
