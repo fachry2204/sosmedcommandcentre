@@ -170,3 +170,41 @@ final class ApiV1Test extends TestCase
     }
 
 }
+    public function test_workspace_member_can_list_live_instagram_media(): void
+    {
+        Http::fake(['graph.instagram.com/*/ig-media-account/media*' => Http::response(['data' => [
+            ['id' => '17890000000000001', 'media_type' => 'IMAGE', 'permalink' => 'https://www.instagram.com/p/test/'],
+        ]], 200)]);
+
+        $user = User::create(['name' => 'Media Admin', 'email' => 'media@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Media Workspace', 'slug' => 'media-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        ChannelAccount::create([
+            'workspace_id' => $workspace->id, 'provider' => 'instagram', 'external_account_id' => 'ig-media-account',
+            'username' => 'media_test', 'status' => 'connected', 'token_ciphertext' => 'test-token',
+        ]);
+
+        $this->actingAs($user)->getJson('/api/v1/instagram/media?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.available', true)
+            ->assertJsonPath('data.items.0.id', '17890000000000001');
+    }
+
+    public function test_instagram_media_insights_reject_media_not_owned_by_workspace_account(): void
+    {
+        Http::fake(['graph.instagram.com/*/ig-private-account/media*' => Http::response(['data' => [
+            ['id' => '17890000000000002'],
+        ]], 200)]);
+
+        $user = User::create(['name' => 'Media Owner', 'email' => 'media-owner@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Private Media', 'slug' => 'private-media', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        ChannelAccount::create([
+            'workspace_id' => $workspace->id, 'provider' => 'instagram', 'external_account_id' => 'ig-private-account',
+            'username' => 'private_media', 'status' => 'connected', 'token_ciphertext' => 'test-token',
+        ]);
+
+        $this->actingAs($user)->getJson('/api/v1/instagram/media/17890000000000003/insights?workspace_id='.$workspace->id)
+            ->assertNotFound();
+    }
+
