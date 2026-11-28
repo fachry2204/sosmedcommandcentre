@@ -23,8 +23,8 @@ final class InstagramInsightsController
             'workspace_id' => ['required', 'integer'],
             'account_id' => ['nullable', 'integer'],
             'period' => ['nullable', 'in:day,week,days_28,month,lifetime,total_over_range'],
-            'since' => ['nullable', 'date'],
-            'until' => ['nullable', 'date', 'after_or_equal:since'],
+            'since' => ['nullable', 'date_format:Y-m-d'],
+            'until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:since'],
         ]);
 
         $workspaceId = (int) $data['workspace_id'];
@@ -56,8 +56,8 @@ final class InstagramInsightsController
             'period' => $period,
             'access_token' => $account->token_ciphertext,
         ];
-        if (!empty($data['since'])) $params['since'] = strtotime($data['since']);
-        if (!empty($data['until'])) $params['until'] = strtotime($data['until']);
+        if (!empty($data['since'])) $params['since'] = strtotime($data['since'].' 00:00:00 '.config('app.timezone'));
+        if (!empty($data['until'])) $params['until'] = strtotime($data['until'].' 23:59:59 '.config('app.timezone'));
 
         try {
             $response = Http::acceptJson()
