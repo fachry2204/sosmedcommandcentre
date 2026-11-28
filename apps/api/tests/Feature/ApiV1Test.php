@@ -90,4 +90,57 @@ final class ApiV1Test extends TestCase
             ->assertForbidden();
     }
 
+    public function test_workspace_settings_round_trip_as_json_values(): void
+    {
+        $user = User::create(['name' => 'Settings Admin', 'email' => 'settings@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Settings Workspace', 'slug' => 'settings-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+
+        $this->actingAs($user)
+            ->putJson('/api/v1/settings', [
+                'workspace_id' => $workspace->id,
+                'settings' => ['notifications.email' => true, 'notifications.weekly' => false],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.notifications.email', true)
+            ->assertJsonPath('data.notifications.weekly', false);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/settings?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.notifications.email', true);
+    }
+
+    public function test_workspace_member_can_manage_drafts_and_reply_templates(): void
+    {
+        $user = User::create(['name' => 'Content Admin', 'email' => 'content@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Content Workspace', 'slug' => 'content-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+
+        $draft = $this->actingAs($user)
+            ->postJson('/api/v1/drafts', [
+                'workspace_id' => $workspace->id,
+                'format' => 'reels',
+                'title' => 'Teaser single baru',
+                'caption' => 'Segera hadir.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'draft');
+
+        $draftId = $draft->json('data.id');
+        $this->patchJson('/api/v1/drafts/'.$draftId, ['status' => 'archived'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'archived');
+
+        $template = $this->postJson('/api/v1/reply-templates', [
+            'workspace_id' => $workspace->id,
+            'name' => 'Salam',
+            'body' => 'Terima kasih sudah mendukung kami!',
+        ])->assertCreated()->assertJsonPath('data.name', 'Salam');
+
+        $this->deleteJson('/api/v1/reply-templates/'.$template->json('data.id'))
+            ->assertOk()
+            ->assertJsonPath('deleted', true);
+    }
+
 }
