@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1;
+namespace App\Http\Controllers\Api\V1;
 
-use App\\Models\\ChannelAccount;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Http;
-use Illuminate\\Support\\Facades\\Log;
+use App\Models\ChannelAccount;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 final class InstagramInsightsController
 {
@@ -92,7 +92,7 @@ final class InstagramInsightsController
                     'fetched_at' => now()->toIso8601String(),
                 ],
             ]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::warning('Instagram insights request exception', ['channel_account_id' => $account->id, 'message' => $exception->getMessage()]);
             return response()->json([
                 'data' => ['available' => false, 'reason' => 'instagram_insights_unavailable', 'account' => ['id' => $account->id, 'username' => $account->username], 'metrics' => []],
