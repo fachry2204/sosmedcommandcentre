@@ -345,4 +345,99 @@ final class ApiV1Test extends TestCase
             ->assertJsonCount(2, 'data');
     }
 
+
+    public function test_workspace_member_can_assign_prioritize_resolve_and_add_internal_notes(): void
+    {
+        $owner = User::create(['name' => 'Conversation Owner', 'email' => 'conversation-owner@example.test', 'password' => 'StrongPassword!2026']);
+        $operator = User::create(['name' => 'Conversation Operator', 'email' => 'conversation-operator@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Conversation Workspace', 'slug' => 'conversation-workspace', 'owner_id' => $owner->id]);
+        $workspace->members()->attach($owner->id, ['role' => 'owner']);
+        $workspace->members()->attach($operator->id, ['role' => 'member']);
+        $account = ChannelAccount::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'instagram',
+            'external_account_id' => 'ig-conversation-test',
+            'username' => 'conversation_test',
+            'status' => 'connected',
+            'token_ciphertext' => 'encrypted-test-token',
+        ]);
+        $item = InboxItem::create([
+            'workspace_id' => $workspace->id,
+            'channel_account_id' => $account->id,
+            'type' => 'dm',
+            'provider_item_id' => 'dm-conversation-test',
+            'sender_id' => 'contact-123',
+            'sender_username' => 'contact_test',
+            'body' => 'Butuh bantuan',
+            'status' => 'unanswered',
+            'is_read' => false,
+            'occurred_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->getJson('/api/v1/inbox/members?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonFragment(['id' => $operator->id, 'name' => 'Conversation Operator']);
+
+        $this->actingAs($owner)
+            ->patchJson('/api/v1/inbox/'.$item->id.'/manage', [
+                'workspace_id' => $workspace->id,
+                'assigned_to' => $operator->id,
+                'priority' => 'urgent',
+                'workflow_status' => 'pending',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.assigned_to', $operator->id)
+            ->assertJsonPath('data.priority', 'urgent')
+            ->assertJsonPath('data.workflow_status', 'pending');
+
+        $this->postJson('/api/v1/inbox/'.$item->id.'/notes', [
+            'workspace_id' => $workspace->id,
+            'body' => 'Follow up besok pagi.',
+        ])->assertCreated()->assertJsonPath('data.user_name', 'Conversation Owner');
+
+        $this->getJson('/api/v1/inbox/'.$item->id.'/notes?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.0.body', 'Follow up besok pagi.');
+
+        $this->getJson('/api/v1/inbox/stats?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.summary.total', 1)
+            ->assertJsonPath('data.summary.pending', 1)
+            ->assertJsonPath('data.summary.urgent', 1);
+    }
+
+    public function test_conversation_cannot_be_assigned_to_non_workspace_member(): void
+    {
+        $owner = User::create(['name' => 'Assign Owner', 'email' => 'assign-owner@example.test', 'password' => 'StrongPassword!2026']);
+        $outsider = User::create(['name' => 'Assign Outsider', 'email' => 'assign-outsider@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Assign Workspace', 'slug' => 'assign-workspace', 'owner_id' => $owner->id]);
+        $workspace->members()->attach($owner->id, ['role' => 'owner']);
+        $account = ChannelAccount::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'instagram',
+            'external_account_id' => 'ig-assign-test',
+            'username' => 'assign_test',
+            'status' => 'connected',
+            'token_ciphertext' => 'encrypted-test-token',
+        ]);
+        $item = InboxItem::create([
+            'workspace_id' => $workspace->id,
+            'channel_account_id' => $account->id,
+            'type' => 'comment',
+            'provider_item_id' => 'comment-assign-test',
+            'body' => 'Test assignment',
+            'status' => 'unanswered',
+            'is_read' => false,
+            'occurred_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->patchJson('/api/v1/inbox/'.$item->id.'/manage', [
+                'workspace_id' => $workspace->id,
+                'assigned_to' => $outsider->id,
+            ])
+            ->assertUnprocessable();
+    }
+
 }
