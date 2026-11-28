@@ -76,6 +76,7 @@ export const commandCenterApi = {
   deleteDraft: (id: number) => request(`/drafts/${id}`, { method: 'DELETE' }),
   templates: (workspaceId: number) => request<ApiEnvelope<ReplyTemplate[]>>(`/reply-templates?workspace_id=${workspaceId}`),
   createTemplate: (input: { workspace_id: number; name: string; body: string }) => request<ApiEnvelope<ReplyTemplate>>('/reply-templates', { method: 'POST', body: json(input) }),
+  deleteTemplate: (id: number) => request(`/reply-templates/${id}`, { method: 'DELETE' }),
   updateSettings: (workspaceId: number, settings: Record<string, unknown>) => request('/settings', { method: 'PUT', body: json({ workspace_id: workspaceId, settings }) }),
   settings: (workspaceId: number) => request<ApiEnvelope<Record<string, unknown>>>(`/settings?workspace_id=${workspaceId}`),
   instagramAuthorizationUrl: async (workspaceId: number) => {
