@@ -121,6 +121,9 @@ final class ConversationManagementController
 
         $summary = [
             'total' => (clone $query)->count(),
+            'unread' => (clone $query)->where('is_read', false)->count(),
+            'unread_comments' => (clone $query)->where('is_read', false)->where('type', 'comment')->count(),
+            'unread_dms' => (clone $query)->where('is_read', false)->where('type', 'dm')->count(),
             'open' => (clone $query)->where('workflow_status', 'open')->count(),
             'pending' => (clone $query)->where('workflow_status', 'pending')->count(),
             'resolved' => (clone $query)->where('workflow_status', 'resolved')->count(),
