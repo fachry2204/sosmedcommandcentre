@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
 use App\Http\Controllers\Api\V1\InstagramInsightsController;
+use App\Http\Controllers\Api\V1\InstagramMediaController;
 use App\Http\Controllers\Api\V1\InstagramReplyController;
 use App\Http\Controllers\Api\V1\InstagramWebhookController;
 use App\Http\Controllers\Api\V1\ReplyTemplateController;
@@ -31,7 +32,11 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
         Route::get('/channels', [ChannelAccountController::class, 'index']);
-        Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);\n        Route::get('/instagram/media', [InstagramMediaController::class, 'index']);\n        Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
+        Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
+        Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
+        Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
+        Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
+        Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
