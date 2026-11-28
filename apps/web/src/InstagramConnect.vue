@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { Instagram, X } from 'lucide-vue-next'
+import { commandCenterApi, getApiToken, type Workspace } from './lib/api'
+
+const open = ref(false)
+const mode = ref<'login' | 'register'>('login')
+const email = ref('')
+const password = ref('')
+const name = ref('')
+const workspaceName = ref('Sosmed Command Center')
+const workspaces = ref<Workspace[]>([])
+const workspaceId = ref<number | null>(null)
+const connected = ref(false)
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+
+async function refresh(): Promise<void> {
+  if (!getApiToken()) return
+  try {
+    const result = await commandCenterApi.workspaces()
+    workspaces.value = result.data
+    workspaceId.value = workspaces.value[0]?.id ?? null
+    if (workspaceId.value) {
+      const channels = await commandCenterApi.channels(workspaceId.value)
+      connected.value = channels.data.some((channel) => channel.provider === 'instagram' && channel.status === 'connected')
+    }
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Sesi tidak valid.'
+  }
+}
+
+async function authenticate(): Promise<void> {
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    if (mode.value === 'register') {
+      const result = await commandCenterApi.register({
+        name: name.value,
+        email: email.value,
+        password: password.value,
+        password_confirmation: password.value,
+        workspace_name: workspaceName.value,
+      })
+      workspaces.value = [result.workspace]
+      workspaceId.value = result.workspace.id
+    } else {
+      await commandCenterApi.login(email.value, password.value)
+    }
+    await refresh()
+    notice.value = 'Berhasil masuk. Pilih workspace lalu hubungkan Instagram.'
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Autentikasi gagal.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function connect(): Promise<void> {
+  if (!workspaceId.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const url = await commandCenterApi.instagramAuthorizationUrl(workspaceId.value)
+    window.location.assign(url)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Tidak dapat memulai OAuth Instagram.'
+    busy.value = false
+  }
+}
+
+async function disconnect(): Promise<void> {
+  if (!workspaceId.value) return
+  busy.value = true
+  try {
+    const channels = await commandCenterApi.channels(workspaceId.value)
+    const account = channels.data.find((channel) => channel.provider === 'instagram' && channel.status === 'connected')
+    if (account) await commandCenterApi.disconnectChannel(account.id)
+    connected.value = false
+    notice.value = 'Koneksi Instagram diputuskan.'
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Gagal memutuskan koneksi.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function logout(): Promise<void> {
+  await commandCenterApi.logout()
+  workspaces.value = []
+  connected.value = false
+  notice.value = 'Anda sudah keluar.'
+}
+
+onMounted(() => {
+  void refresh()
+  const result = new URLSearchParams(window.location.search).get('integration')
+  if (result) {
+    open.value = true
+    notice.value = result === 'instagram_connected' ? 'Instagram berhasil dihubungkan.' : 'Koneksi Instagram gagal atau dibatalkan.'
+    window.history.replaceState({}, '', window.location.pathname + window.location.hash)
+  }
+})
+</script>
+
+<template>
+  <div class="instagram-connect">
+    <button class="connect-trigger" @click="open = true"><Instagram :size="17"/> Hubungkan Instagram</button>
+    <div v-if="open" class="connect-overlay" @click.self="open = false">
+      <section class="connect-dialog">
+        <button class="connect-close" aria-label="Tutup" @click="open = false"><X/></button>
+        <div class="connect-title"><Instagram/><div><h2>Koneksi Instagram</h2><p>Gunakan akun Instagram Professional (Business atau Creator).</p></div></div>
+        <template v-if="!getApiToken()">
+          <div class="connect-tabs"><button :class="{active:mode==='login'}" @click="mode='login';error='';notice=''">Masuk</button><button :class="{active:mode==='register'}" @click="mode='register';error='';notice=''">Daftar</button></div>
+          <label v-if="mode==='register'">Nama lengkap<input v-model="name" autocomplete="name" placeholder="Nama Anda"/></label>
+          <label>Email<input v-model="email" type="email" autocomplete="email" placeholder="email@domain.com"/></label>
+          <label v-if="mode==='register'">Nama workspace<input v-model="workspaceName" placeholder="Nama workspace"/></label>
+          <label>Password<input v-model="password" type="password" autocomplete="current-password" placeholder="Password"/></label>
+          <small v-if="mode==='register'">Password minimal 12 karakter.</small>
+          <button class="connect-primary" :disabled="busy || !email || !password || (mode==='register' && (!name || password.length < 12))" @click="authenticate">{{busy?'Memproses...':mode==='login'?'Masuk':'Buat akun'}}</button>
+        </template>
+        <template v-else>
+          <div class="connect-state"><i :class="{online:connected}"></i>{{connected?'Instagram sudah terhubung':'Instagram belum terhubung'}}</div>
+          <label>Workspace<select v-model.number="workspaceId"><option v-for="workspace in workspaces" :key="workspace.id" :value="workspace.id">{{workspace.name}}</option></select></label>
+          <button v-if="!connected" class="connect-primary" :disabled="busy || !workspaceId" @click="connect"><Instagram/> Lanjutkan dengan Instagram</button>
+          <button v-else class="connect-danger" :disabled="busy" @click="disconnect">Putuskan koneksi</button>
+          <button class="connect-secondary" @click="logout">Keluar</button>
+        </template>
+        <p v-if="error" class="connect-error">{{error}}</p>
+        <p v-if="notice" class="connect-notice">{{notice}}</p>
+        <p class="connect-help">Koneksi membutuhkan Meta App ID, App Secret, redirect URI publik HTTPS, webhook, dan izin aplikasi yang disetujui Meta. Jangan kirim App Secret melalui chat.</p>
+      </section>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.instagram-connect{display:block}.connect-trigger{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 14px;border:1px solid #ff8a24;border-radius:12px;background:#ff8a2418;color:#ffad64;font-weight:700;cursor:pointer}.connect-overlay{position:fixed;inset:0;z-index:1000;background:#05070bd9;display:grid;place-items:center;padding:20px}.connect-dialog{position:relative;width:min(100%,470px);max-height:90vh;overflow:auto;background:#111821;border:1px solid #354252;border-radius:20px;padding:28px;color:#f4f6fa;box-shadow:0 25px 90px #000b}.connect-close{position:absolute;right:18px;top:18px;background:none;border:0;color:#aab4c1;cursor:pointer}.connect-title{display:flex;gap:14px;align-items:center;margin-bottom:24px}.connect-title>svg{color:#ff9b42;width:30px;height:30px}.connect-title h2{margin:0;font-size:21px}.connect-title p{margin:5px 0 0;color:#9ca9b8;font-size:13px}.connect-dialog label{display:grid;gap:8px;margin:15px 0;color:#c8d0da;font-size:13px}.connect-dialog input,.connect-dialog select{width:100%;padding:12px;border:1px solid #354252;border-radius:9px;background:#0b1119;color:#fff}.connect-dialog small,.connect-help{color:#94a1b1;font-size:12px;line-height:1.6}.connect-tabs{display:flex;gap:8px;margin-bottom:16px}.connect-tabs button,.connect-secondary{flex:1;padding:10px;border:1px solid #354252;border-radius:9px;background:#17212d;color:#cbd5e1;cursor:pointer}.connect-tabs button.active{border-color:#ff8a24;color:#ffad64}.connect-primary,.connect-danger{width:100%;display:flex;justify-content:center;align-items:center;gap:9px;padding:13px;border:0;border-radius:10px;background:#ff8a24;color:#17100a;font-weight:800;cursor:pointer;margin-top:18px}.connect-primary:disabled,.connect-danger:disabled{opacity:.5;cursor:not-allowed}.connect-danger{background:#612d35;color:#ffd9df}.connect-secondary{margin-top:10px}.connect-state{display:flex;align-items:center;gap:9px;color:#dce5ef;padding:12px;border-radius:10px;background:#192431}.connect-state i{width:9px;height:9px;border-radius:50%;background:#e8a34b}.connect-state i.online{background:#36d399}.connect-error,.connect-notice{padding:10px 12px;border-radius:9px;font-size:13px}.connect-error{background:#612d353d;color:#ff9da9}.connect-notice{background:#1c493b;color:#a9f2d1}.connect-help{margin-top:18px}
+</style>
