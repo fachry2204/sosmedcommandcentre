@@ -169,7 +169,6 @@ final class ApiV1Test extends TestCase
             ->assertJsonPath('deleted', true);
     }
 
-}
     public function test_workspace_member_can_list_live_instagram_media(): void
     {
         Http::fake(['graph.instagram.com/*/ig-media-account/media*' => Http::response(['data' => [
@@ -207,4 +206,4 @@ final class ApiV1Test extends TestCase
         $this->actingAs($user)->getJson('/api/v1/instagram/media/17890000000000003/insights?workspace_id='.$workspace->id)
             ->assertNotFound();
     }
-
+}
