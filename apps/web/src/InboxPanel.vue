@@ -91,7 +91,7 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
       <button :class="{active:filter==='dm'}" @click="filter='dm'">DM</button>
       <button :class="{active:filter==='unread'}" @click="filter='unread'">Belum dibaca</button>
     </div>
-    <div class="live-inbox-actions"><span class="live-inbox-sync">Auto-refresh 30 detik · {{lastSyncedAt ? lastSyncedAt.toLocaleTimeString() : "menunggu"}}</span><button @click="markAllRead" :disabled="!unreadCount">Tandai semua dibaca</button><button @click="load" :disabled="busy"><RefreshCw :size="15"/> Muat ulang</button></div>
+    <div class="live-inbox-actions"><span class="live-inbox-sync">Auto-refresh 30 detik · {{lastSyncedAt ? lastSyncedAt.toLocaleTimeString() : "menunggu"}}</span><button @click="markAllRead" :disabled="!unreadCount">Tandai semua dibaca</button><button @click="() => load()" :disabled="busy"><RefreshCw :size="15"/> Muat ulang</button></div>
   </div>
   <div v-if="!workspaceId" class="live-inbox-empty"><Instagram/> Masuk dan pilih workspace melalui menu Hubungkan Instagram untuk membuka inbox.</div>
   <div v-else class="live-inbox-grid">
