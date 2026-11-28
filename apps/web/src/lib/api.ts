@@ -7,7 +7,8 @@ export type Workspace = { id: number; name: string; slug: string; role: string }
 export type Draft = { id: number; workspace_id: number; format: string; title: string; caption: string | null; status: string; scheduled_at: string | null; created_at?: string; updated_at?: string }
 export type ReplyTemplate = { id: number; workspace_id: number; name: string; body: string }
 export type ChannelAccount = { id: number; workspace_id: number; provider: string; external_account_id: string; display_name: string | null; username: string | null; status: string; token_expires_at: string | null }
-export type InstagramInsightResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; period?: string; metrics: Array<{ name: string; period: string; values?: Array<{ value: number | Record<string, unknown>; end_time?: string }> }>; fetched_at?: string }\nexport type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
+export type InstagramInsightResponse = { available: boolean; reason: string | null; account: { id: number; username: string | null } | null; period?: string; metrics: Array<{ name: string; period: string; values?: Array<{ value: number | Record<string, unknown>; end_time?: string }> }>; fetched_at?: string }
+export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly payload?: unknown) {
@@ -62,7 +63,8 @@ export const commandCenterApi = {
   },
   me: () => request<ApiEnvelope<{ user: unknown; workspaces: Workspace[] }>>('/auth/me'),
   workspaces: () => request<ApiEnvelope<Workspace[]>>('/workspaces'),
-  instagramInsights: (workspaceId: number, params: { account_id?: number; period?: string; since?: string; until?: string } = {}) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) }); return request<ApiEnvelope<InstagramInsightResponse>>(`/insights/instagram?${query}`) },\n  channels: (workspaceId: number) => request<ApiEnvelope<ChannelAccount[]>>(`/channels?workspace_id=${workspaceId}`),
+  instagramInsights: (workspaceId: number, params: { account_id?: number; period?: string; since?: string; until?: string } = {}) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) }); return request<ApiEnvelope<InstagramInsightResponse>>(`/insights/instagram?${query}`) },
+  channels: (workspaceId: number) => request<ApiEnvelope<ChannelAccount[]>>(`/channels?workspace_id=${workspaceId}`),
   disconnectChannel: (id: number) => request(`/channels/${id}`, { method: 'DELETE' }),
   inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number } = {}) => {
     const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
