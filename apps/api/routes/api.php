@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
 use App\Http\Controllers\Api\V1\InstagramInsightsController;
+use App\Http\Controllers\Api\V1\InstagramAudienceController;
 use App\Http\Controllers\Api\V1\InstagramMediaController;
 use App\Http\Controllers\Api\V1\InstagramReplyController;
 use App\Http\Controllers\Api\V1\InstagramWebhookController;
@@ -33,6 +34,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
         Route::get('/channels', [ChannelAccountController::class, 'index']);
         Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
+        Route::get('/instagram/audience', [InstagramAudienceController::class, 'audience']);
+        Route::get('/instagram/growth', [InstagramAudienceController::class, 'growth']);
         Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
         Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
