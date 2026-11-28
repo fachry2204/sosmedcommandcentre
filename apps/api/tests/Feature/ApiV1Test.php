@@ -90,6 +90,32 @@ final class ApiV1Test extends TestCase
             ->assertForbidden();
     }
 
+    public function test_instagram_insights_explains_when_no_account_is_connected(): void
+    {
+        $user = User::create(['name' => 'Insights Admin', 'email' => 'insights@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Insights Workspace', 'slug' => 'insights-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/insights/instagram?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.reason', 'instagram_account_not_connected')
+            ->assertJsonPath('data.metrics', []);
+    }
+
+    public function test_non_member_cannot_read_instagram_insights(): void
+    {
+        $owner = User::create(['name' => 'Insights Owner', 'email' => 'insights-owner@example.test', 'password' => 'StrongPassword!2026']);
+        $outsider = User::create(['name' => 'Insights Outsider', 'email' => 'insights-outsider@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Private Insights', 'slug' => 'private-insights', 'owner_id' => $owner->id]);
+        $workspace->members()->attach($owner->id, ['role' => 'owner']);
+
+        $this->actingAs($outsider)
+            ->getJson('/api/v1/insights/instagram?workspace_id='.$workspace->id)
+            ->assertForbidden();
+    }
+
     public function test_workspace_settings_round_trip_as_json_values(): void
     {
         $user = User::create(['name' => 'Settings Admin', 'email' => 'settings@example.test', 'password' => 'StrongPassword!2026']);
