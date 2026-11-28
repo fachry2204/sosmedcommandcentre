@@ -70,7 +70,7 @@ export const commandCenterApi = {
   },
   me: () => request<ApiEnvelope<{ user: unknown; workspaces: Workspace[] }>>('/auth/me'),
   workspaces: () => request<ApiEnvelope<Workspace[]>>('/workspaces'),
-  instagramMedia: (workspaceId: number, limit = 20) => request<ApiEnvelope<{ available: boolean; reason: string | null; items: InstagramMedia[]; paging?: { next: boolean; after: string | null } }>>(`/instagram/media?workspace_id=${workspaceId}&limit=${limit}`),
+  instagramMedia: (workspaceId: number, limit = 20, after?: string) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), limit: String(limit) }); if (after) query.set('after', after); return request<ApiEnvelope<{ available: boolean; reason: string | null; items: InstagramMedia[]; paging?: { next: boolean; after: string | null } }>>(`/instagram/media?${query}`) },
   instagramMediaInsights: (workspaceId: number, mediaId: string) => request<ApiEnvelope<InstagramMediaInsights>>(`/instagram/media/${encodeURIComponent(mediaId)}/insights?workspace_id=${workspaceId}`),
   instagramAudience: (workspaceId: number, timeframe = 'this_month') => request<ApiEnvelope<InstagramAudienceResponse>>(`/instagram/audience?workspace_id=${workspaceId}&timeframe=${timeframe}`),
   instagramGrowth: (workspaceId: number, params: { since: string; until: string }) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), period: 'day', since: params.since, until: params.until }); return request<ApiEnvelope<InstagramGrowthResponse>>(`/instagram/growth?${query}`) },
