@@ -306,4 +306,43 @@ final class ApiV1Test extends TestCase
             'processing_status' => 'processed',
         ]);
     }
+
+    public function test_workspace_member_can_list_instagram_dm_threads_and_history(): void
+    {
+        $user = User::create(['name' => 'Thread Admin', 'email' => 'thread@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'Thread Workspace', 'slug' => 'thread-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        $account = ChannelAccount::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'instagram',
+            'external_account_id' => 'ig-thread-account',
+            'username' => 'thread_test',
+            'status' => 'connected',
+            'token_ciphertext' => 'test-token',
+        ]);
+        InboxItem::create([
+            'workspace_id' => $workspace->id, 'channel_account_id' => $account->id,
+            'type' => 'dm', 'provider_item_id' => 'dm-in-1', 'sender_id' => 'contact-123',
+            'sender_username' => 'masivers', 'body' => 'Halo admin', 'status' => 'unanswered',
+            'is_read' => false, 'occurred_at' => now()->subMinute(),
+        ]);
+        InboxItem::create([
+            'workspace_id' => $workspace->id, 'channel_account_id' => $account->id,
+            'type' => 'dm', 'provider_item_id' => 'dm-out-1', 'sender_id' => 'ig-thread-account',
+            'sender_username' => 'thread_test', 'body' => 'Halo juga', 'status' => 'answered',
+            'is_read' => true, 'context' => ['direction' => 'outbound', 'recipient_id' => 'contact-123'],
+            'occurred_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/inbox/threads?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonPath('data.0.sender_id', 'contact-123')
+            ->assertJsonPath('data.0.message_count', 2);
+
+        $this->getJson('/api/v1/inbox/threads/'.$account->id.'/contact-123?workspace_id='.$workspace->id)
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
+
 }
