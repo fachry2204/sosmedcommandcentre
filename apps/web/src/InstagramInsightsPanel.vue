@@ -2,8 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramInsightResponse } from './lib/api'
 
-const props = defineProps<{ workspaceId: number | null }>()
-const period = ref('day')
+const props = defineProps<{ workspaceId: number | null; dateRange: { since: string; until: string; label: string } }>()
 const result = ref<InstagramInsightResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -43,7 +42,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: period.value })
+    const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: 'total_over_range', since: props.dateRange.since, until: props.dateRange.until })
     result.value = response.data
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal mengambil Instagram Insights.'
@@ -52,8 +51,7 @@ async function load() {
     loading.value = false
   }
 }
-watch(() => props.workspaceId, () => void load(), { immediate: true })
-watch(period, () => void load())
+watch(() => [props.workspaceId, props.dateRange.since, props.dateRange.until], () => void load(), { immediate: true })
 </script>
 
 <template>
@@ -62,16 +60,11 @@ watch(period, () => void load())
       <div>
         <span class="insights-eyebrow">INSTAGRAM GRAPH API</span>
         <h2>Insight akun terhubung</h2>
-        <p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Data dari Meta</p>
+        <p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · {{ dateRange.label }} · Data dari Meta</p>
         <p v-else>Data hanya ditampilkan jika akun dan izin Insights tersedia</p>
       </div>
       <div class="insights-actions">
-        <select v-model="period" aria-label="Periode Insights">
-          <option value="day">Hari ini</option>
-          <option value="week">7 hari</option>
-          <option value="days_28">28 hari</option>
-          <option value="month">Bulan</option>
-        </select>
+        <span class="insights-range">{{ dateRange.label }}</span>
         <button type="button" :disabled="loading || !workspaceId" @click="load">{{ loading ? 'Memuat…' : 'Segarkan' }}</button>
       </div>
     </div>
