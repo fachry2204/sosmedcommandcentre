@@ -97,7 +97,7 @@ final class InstagramOAuthController
                 'status' => 'connected',
                 'token_ciphertext' => $longToken,
                 'token_expires_at' => isset($longResponse['expires_in']) ? now()->addSeconds((int) $longResponse['expires_in']) : null,
-                'metadata' => ['scopes' => ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages']],
+                'metadata' => ['scopes' => ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages', 'instagram_business_manage_insights']],
             ]
         );
 
