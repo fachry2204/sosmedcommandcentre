@@ -34,8 +34,8 @@ const subtitleMap=computed<Record<string,string>>(()=>({
  'Automasi & Respon':`Atur automasi ${platformProfile.value.inbox.toLowerCase()} dan alur moderasi.`,
  Pengaturan:`Kelola koneksi ${platformProfile.value.identity.toLowerCase()}, notifikasi, dan preferensi workspace.`
 }))
-const tab=ref('Komentar'), search=ref(''), selected=ref(0), reply=ref(''), sent=ref(false), period=ref('7 hari'), dateFrom=ref('2026-11-20'), dateTo=ref('2026-11-26'), showFilter=ref(false), reportReady=ref(false)
-const contentFilter=ref('Semua Konten'), showCreateModal=ref(false), draftTitle=ref(''), draftType=ref('Reels'), detailPost=ref<any>(null), feedback=ref(''), showDateEditor=ref(false), settingsSection=ref('Akun Media Sosial'), showTemplateModal=ref(false), templateName=ref(''), templateText=ref('')
+const tab=ref('Komentar'), search=ref(''), selected=ref(0), reply=ref(''), sent=ref(false), showFilter=ref(false), reportReady=ref(false)
+const contentFilter=ref('Semua Konten'), showCreateModal=ref(false), draftTitle=ref(''), draftType=ref('Reels'), detailPost=ref<any>(null), feedback=ref(''), settingsSection=ref('Akun Media Sosial'), showTemplateModal=ref(false), templateName=ref(''), templateText=ref('')
 type CommentItem={id:number;user:string;avatar:string;time:string;post:string;text:string;unread:boolean;reply?:string}
 const comments=ref<CommentItem[]>([
 {id:1,user:'musikindonesia_id',avatar:'https://i.pravatar.cc/100?img=13',time:'2 menit lalu',post:'Cuplikan konser Jakarta',text:'Keren banget penampilannya! Lagu ini selalu punya tempat di hati 🔥',unread:true},
@@ -96,8 +96,8 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 </script>
 <template>
 <div class="section-page">
-<header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><select v-model="period"><option>7 hari</option><option>30 hari</option><option>90 hari</option></select><button class="section-outline-btn" @click="showDateEditor=!showDateEditor"><CalendarDays :size="16"/> {{dateFrom}} – {{dateTo}}</button></div></header>
-<div v-if="showDateEditor" class="date-editor"><label>Dari <input type="date" v-model="dateFrom"/></label><label>Sampai <input type="date" v-model="dateTo"/></label><button class="section-primary-btn" @click="showDateEditor=false">Terapkan</button></div>
+<header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><span class="section-outline-btn"><CalendarDays :size="16"/> {{dateRange.label}}</span></div></header>
+
 <template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
 <template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/></template>
 <template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
