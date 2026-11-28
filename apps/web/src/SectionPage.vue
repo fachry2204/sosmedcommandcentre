@@ -11,7 +11,7 @@ import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import ChannelAccounts from './ChannelAccounts.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
-const props=defineProps<{section:string;platform?:string;workspaceId?:number|null}>()
+const props=defineProps<{section:string;platform?:string;workspaceId?:number|null;dateRange:{since:string;until:string;label:string}}> ()
 const platformName=computed(()=>({instagram:'Instagram',tiktok:'TikTok',facebook:'Facebook',youtube:'YouTube'}[props.platform??'instagram']??'Instagram'))
 const platformIcon=computed(()=>({instagram:Instagram,tiktok:Music2,facebook:Facebook,youtube:Youtube}[props.platform??'instagram']??Instagram))
 const platformProfile=computed(()=>{
@@ -99,17 +99,17 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><select v-model="period"><option>7 hari</option><option>30 hari</option><option>90 hari</option></select><button class="section-outline-btn" @click="showDateEditor=!showDateEditor"><CalendarDays :size="16"/> {{dateFrom}} – {{dateTo}}</button></div></header>
 <div v-if="showDateEditor" class="date-editor"><label>Dari <input type="date" v-model="dateFrom"/></label><label>Sampai <input type="date" v-model="dateTo"/></label><button class="section-primary-btn" @click="showDateEditor=false">Terapkan</button></div>
 <template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
-<template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null"/></template>
-<template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/></template>
+<template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
 <!-- Legacy visual reference retained below until live media publishing and insights are available. -->
 <template v-else-if="section==='Konten & Performa (demo)'">
 <div class="section-stats"><div class="section-stat"><span>Total Konten</span><b>2.416</b><small>Seluruh format</small></div><div class="section-stat"><span>Dipublikasikan</span><b>18</b><small>Dalam 7 hari</small></div><div class="section-stat"><span>Total Views</span><b>915K</b><small class="positive">↑ 16,2%</small></div><div class="section-stat"><span>Rata-rata Engagement</span><b>7,05%</b><small class="positive">↑ 0,8%</small></div></div>
 <div class="content-toolbar"><div class="inbox-tabs"><button v-for="t in ['Semua Konten','Reels','Carousel','Foto','Story']" :key="t" :class="{selected:contentFilter===t}" @click="contentFilter=t">{{t}}</button></div><button class="section-primary-btn" @click="showCreateModal=true"><Plus :size="16"/> Buat Konten</button></div>
 <div class="post-grid"><article v-for="p in filteredPosts" :key="p.id" class="post-card"><div class="post-image"><img :src="p.image"/><span>{{p.type}}</span><button @click="detailPost=p"><MoreHorizontal/></button></div><div class="post-body"><small>{{p.date}}</small><h3>{{p.title}}</h3><div class="post-metrics"><span><Play/> {{p.views}}</span><span><Heart/> {{p.likes}}</span><span><MessageCircle/> {{p.comments}}</span></div><div class="post-performance"><span>Engagement rate</span><b>{{p.rate}}</b></div><div class="post-performance"><span>Jangkauan</span><b>{{p.reach}}</b></div><button class="post-detail-btn" @click="detailPost=p">Lihat insight <ChevronRight :size="14"/></button></div></article></div>
 </template>
-<template v-else-if="section==='Audiens'"><InstagramAudiencePanel :workspace-id="workspaceId ?? null"/></template>
-<template v-else-if="section==='Pertumbuhan'"><InstagramGrowthPanel :workspace-id="workspaceId ?? null"/></template>
-<template v-else-if="section==='Laporan & Ekspor'"><ReportPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Audiens'"><InstagramAudiencePanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/></template>
+<template v-else-if="section==='Pertumbuhan'"><InstagramGrowthPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/></template>
+<template v-else-if="section==='Laporan & Ekspor'"><ReportPanel :workspace-id="workspaceId ?? null" :date-range="dateRange"/></template>
 <template v-else-if="section==='Automasi & Respon'">
 <div class="automation-banner"><div><Zap/><span><b>Smart Response Center</b><small>Template balasan tersimpan per workspace. Automasi pengiriman menunggu integrasi Meta dan pengaturan kebijakan.</small></span></div><span class="automation-status"><i/> TEMPLATE AKTIF</span></div>
 <TemplatePanel :workspace-id="workspaceId ?? null"/>
