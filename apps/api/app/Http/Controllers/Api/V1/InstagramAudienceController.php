@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1;
+namespace App\Http\Controllers\Api\V1;
 
-use App\\Models\\ChannelAccount;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Http;
-use Illuminate\\Support\\Facades\\Log;
+use App\Models\ChannelAccount;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 final class InstagramAudienceController
 {
@@ -62,7 +62,7 @@ final class InstagramAudienceController
                     $errors[$breakdown] = $this->providerReason($response);
                     Log::info('Instagram audience breakdown unavailable', ['channel_account_id' => $account->id, 'breakdown' => $breakdown, 'meta_error_code' => (int) $response->json('error.code', 0)]);
                 }
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 $errors[$breakdown] = 'instagram_insights_unavailable';
                 Log::warning('Instagram audience request exception', ['channel_account_id' => $account->id, 'breakdown' => $breakdown, 'message' => $exception->getMessage()]);
             }
@@ -102,7 +102,7 @@ final class InstagramAudienceController
                 'metrics' => $response->json('data', []),
                 'fetched_at' => now()->toIso8601String(),
             ]]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::warning('Instagram growth request exception', ['channel_account_id' => $account->id, 'message' => $exception->getMessage()]);
             return $this->unavailable('instagram_insights_unavailable', $account, 502);
         }
