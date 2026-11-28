@@ -108,7 +108,7 @@ final class ApiV1Test extends TestCase
         $this->actingAs($user)
             ->getJson('/api/v1/settings?workspace_id='.$workspace->id)
             ->assertOk()
-            ->assertJsonPath('data.notifications.email', true);
+            ->assertJsonPath('data.email', true);
     }
 
     public function test_workspace_member_can_manage_drafts_and_reply_templates(): void
