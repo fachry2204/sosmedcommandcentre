@@ -86,8 +86,7 @@ function saveTemplate(){if(!templateName.value.trim()||!templateText.value.trim(
 function createPost(){if(!draftTitle.value.trim()){feedback.value='Judul konten wajib diisi.';return}posts.value.unshift({id:Date.now(),type:draftType.value,title:draftTitle.value.trim(),date:'Draft · Baru dibuat',image:'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=700',views:'0',reach:'0',likes:'0',comments:'0',shares:'0',rate:'0%'});contentFilter.value='Semua Konten';showCreateModal.value=false;feedback.value='Draft konten berhasil ditambahkan (simulasi).';draftTitle.value=''}
 async function copyTemplate(value:string){try{await navigator.clipboard.writeText(value);feedback.value='Template berhasil disalin.'}catch{feedback.value='Template siap digunakan: '+value}}
 function printReport(){reportReady.value=true;window.print()}
-function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Likes','Komentar'],...posts.value.map(p=>[p.date,p.type,p.title,p.views,p.reach,p.likes,p.comments])];const csv=rows.map(r=>r.map(x=>'"'+x+'"').join(',')).join('
-');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='laporan-dmasiv-instagram.csv';a.click();URL.revokeObjectURL(url)}
+function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Likes','Komentar'],...posts.value.map(p=>[p.date,p.type,p.title,p.views,p.reach,p.likes,p.comments])];const csv=rows.map(r=>r.map(x=>'"'+x+'"').join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='laporan-dmasiv-instagram.csv';a.click();URL.revokeObjectURL(url)}
 </script>
 <template>
 <div class="section-page">
