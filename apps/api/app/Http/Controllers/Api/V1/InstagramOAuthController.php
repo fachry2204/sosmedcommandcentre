@@ -78,7 +78,7 @@ final class InstagramOAuthController
         abort_unless(is_string($longToken) && $longToken !== '', 502, 'Gagal memperoleh long-lived token Instagram.');
 
         $profile = Http::get('https://graph.instagram.com/me', [
-            'fields' => 'user_id,username,name,account_type',
+            'fields' => 'user_id,username,name',
             'access_token' => $longToken,
         ])->throw()->json();
 
@@ -97,7 +97,7 @@ final class InstagramOAuthController
                 'status' => 'connected',
                 'token_ciphertext' => $longToken,
                 'token_expires_at' => isset($longResponse['expires_in']) ? now()->addSeconds((int) $longResponse['expires_in']) : null,
-                'metadata' => ['account_type' => $profile['account_type'] ?? null, 'scopes' => ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages']],
+                'metadata' => ['scopes' => ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages']],
             ]
         );
 
