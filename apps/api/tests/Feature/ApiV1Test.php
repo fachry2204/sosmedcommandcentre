@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\ChannelAccount;
+use App\Models\InboxItem;
+use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
