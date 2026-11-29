@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramInsightResponse } from './lib/api'
 
 const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
-const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return days <= 1 ? 'day' : days <= 7 ? 'week' : days <= 28 ? 'days_28' : 'month' })
+const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return range === 'Tampilkan Semua' ? 'total_over_range' : days <= 1 ? 'day' : days <= 7 ? 'week' : days <= 28 ? 'days_28' : 'month' })
 const result = ref<InstagramInsightResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -48,7 +48,8 @@ async function load() {
     const toIso = (date: Date) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-')
     let since: string | undefined
     let until: string | undefined
-    if (range.startsWith('custom:')) { const parts = range.split(':'); since = parts[1]; until = parts[2] }
+    if (range === 'Tampilkan Semua') { since = undefined; until = undefined }
+    else if (range.startsWith('custom:')) { const parts = range.split(':'); since = parts[1]; until = parts[2] }
     else { const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()); const days = range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? today.getDate() : Number(range.match(/\d+/)?.[0] || 7); if (range === 'Bulan Ini') start.setDate(1); else start.setDate(start.getDate() - days + 1); since = toIso(start); until = toIso(today) }
     const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: period.value, since, until })
     result.value = response.data
