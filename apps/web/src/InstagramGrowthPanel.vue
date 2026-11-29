@@ -27,8 +27,23 @@ const statusMessages: Record<string,string> = {
  instagram_insights_unavailable:'Meta belum menyediakan data pertumbuhan untuk periode ini.',
 }
 const status = computed(()=>result.value?.reason ? statusMessages[result.value.reason] ?? 'Data pertumbuhan belum tersedia.' : '')
-async function load(){if(!props.workspaceId){result.value=null;return}loading.value=true;error.value='';try{result.value=(await commandCenterApi.instagramGrowth(props.workspaceId,period.value)).data}catch(cause){error.value=cause instanceof Error?cause.message:'Gagal mengambil data pertumbuhan.';result.value=null}finally{loading.value=false}}
-watch(()=>[props.workspaceId,props.dateRange],()=>{const range=props.dateRange??'7 Hari Terakhir';const days=range.startsWith('custom:')?Math.ceil((new Date(range.split(':')[2]).getTime()-new Date(range.split(':')[1]).getTime())/86400000)+1:Number(range.match(/\d+/)?.[0]||7);const next=days<=1?'day':days<=7?'week':'days_28';if(period.value===next)void load();else period.value=next});watch(period,()=>void load());onMounted(()=>void load())
+async function load(){
+ if(!props.workspaceId){result.value=null;return}
+ loading.value=true;error.value=''
+ try{
+  const range=props.dateRange??'7 Hari Terakhir'
+  const today=new Date()
+  const toIso=(date:Date)=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+  let since:string,until:string
+  if(range.startsWith('custom:')){const parts=range.split(':');since=parts[1];until=parts[2]}
+  else{const start=new Date(today.getFullYear(),today.getMonth(),today.getDate());const days=range==='Hari Ini'?1:range==='Bulan Ini'?today.getDate():Number(range.match(/\d+/)?.[0]||7);if(range==='Bulan Ini')start.setDate(1);else start.setDate(start.getDate()-days+1);since=toIso(start);until=toIso(today)}
+  result.value=(await commandCenterApi.instagramGrowth(props.workspaceId,period.value,since,until)).data
+ }catch(cause){error.value=cause instanceof Error?cause.message:'Gagal mengambil data pertumbuhan.';result.value=null}
+ finally{loading.value=false}
+}
+watch(()=>[props.workspaceId,props.dateRange],()=>{const range=props.dateRange??'7 Hari Terakhir';const days=range.startsWith('custom:')?Math.ceil((new Date(range.split(':')[2]).getTime()-new Date(range.split(':')[1]).getTime())/86400000)+1:Number(range.match(/\d+/)?.[0]||7);const next=days<=1?'day':days<=7?'week':'days_28';if(period.value===next)void load();else period.value=next})
+watch(period,()=>void load())
+onMounted(()=>void load())
 </script>
 <template>
 <section class="growth-panel">
