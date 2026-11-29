@@ -24,6 +24,7 @@ final class ApiV1Test extends TestCase
     {
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'Command Center Admin',
+            'username' => 'command_admin',
             'email' => 'admin@example.test',
             'password' => 'StrongPassword!2026',
             'password_confirmation' => 'StrongPassword!2026',
@@ -38,7 +39,7 @@ final class ApiV1Test extends TestCase
 
     public function test_login_rejects_invalid_credentials(): void
     {
-        $this->postJson('/api/v1/auth/login', ['email' => 'unknown@example.test', 'password' => 'wrong-password'])
+        $this->postJson('/api/v1/auth/login', ['username' => 'unknown_user', 'password' => 'wrong-password'])
             ->assertUnprocessable();
     }
     public function test_workspace_member_can_list_and_mark_inbox_items_read(): void
