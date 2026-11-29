@@ -100,6 +100,12 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "bash -se" <<REMOTE
           set -Eeuo pipefail
+          # Plesk's non-interactive SSH shell may default to the system PHP 8.0.
+          # Force the site's PHP 8.4 CLI for Composer and all Artisan commands.
+          export PATH="/opt/plesk/php/8.4/bin:$PATH"
+          hash -r
+          echo "Using PHP: $(command -v php)"
+          php -v
           cd "$DEPLOY_PATH"
           php artisan down --retry=60 || true
           bring_app_up() { php artisan up || true; }
