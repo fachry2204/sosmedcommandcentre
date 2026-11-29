@@ -126,6 +126,7 @@ jobs:
           # Apply the repository migrations on every deployment; Laravel skips migrations
           # that are already recorded in the migrations table.
           php artisan migrate --force
+          php artisan db:seed --class='Database\\Seeders\\AdminUserSeeder' --force
           # Clear Laravel's file-based bootstrap caches individually.
           # Avoid optimize:clear because it clears the application cache store;
           # targeted file-based cache clears are sufficient for this deployment.
