@@ -89,7 +89,7 @@ final class InstagramInsightsController
 
                 $reason = match ($code) {
                     190, 102 => 'instagram_reauthorization_required',
-                    200 => 'instagram_insights_permission_missing',
+                    10, 200 => 'instagram_insights_permission_missing',
                     3006 => 'instagram_audience_threshold_not_met',
                     80002 => 'instagram_rate_limited',
                     default => 'instagram_insights_unavailable',
@@ -98,7 +98,7 @@ final class InstagramInsightsController
                 return response()->json(['data' => [
                     'available' => false,
                     'reason' => $reason,
-                    'diagnostic' => $message,
+                    'diagnostic' => $code === 10 || $code === 200 ? 'Facebook Login for Business membutuhkan permission instagram_manage_insights pada token pengguna. Permission instagram_business_manage_insights adalah untuk jalur Instagram Login dan tidak menggantikan scope ini.' : $message,
                     'meta_error_code' => $code,
                     'account' => ['id' => $account->id, 'username' => $account->username],
                     'period' => $period,
