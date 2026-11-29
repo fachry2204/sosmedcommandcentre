@@ -1,0 +1,66 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ChannelAccountController;
+use App\Http\Controllers\Api\V1\DraftController;
+use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\InboxController;
+use App\Http\Controllers\Api\V1\ConversationManagementController;
+use App\Http\Controllers\Api\V1\InstagramOAuthController;
+use App\Http\Controllers\Api\V1\InstagramInsightsController;
+use App\Http\Controllers\Api\V1\InstagramAudienceController;
+use App\Http\Controllers\Api\V1\InstagramMediaController;
+use App\Http\Controllers\Api\V1\InstagramReplyController;
+use App\Http\Controllers\Api\V1\InstagramWebhookController;
+use App\Http\Controllers\Api\V1\ReplyTemplateController;
+use App\Http\Controllers\Api\V1\WorkspaceController;
+use App\Http\Controllers\Api\V1\WorkspaceSettingController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function (): void {
+    Route::get('/health', HealthController::class)->name('api.v1.health');
+
+    Route::prefix('auth')->group(function (): void {
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    });
+
+    Route::get('/integrations/instagram/callback', [InstagramOAuthController::class, 'callback'])->name('api.v1.instagram.callback');
+    Route::get('/webhooks/instagram', [InstagramWebhookController::class, 'verify'])->name('api.v1.instagram.webhook.verify');
+    Route::post('/webhooks/instagram', [InstagramWebhookController::class, 'receive'])->name('api.v1.instagram.webhook.receive');
+
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::delete('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
+        Route::get('/channels', [ChannelAccountController::class, 'index']);
+        Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
+        Route::get('/instagram/audience', [InstagramAudienceController::class, 'audience']);
+        Route::get('/instagram/growth', [InstagramAudienceController::class, 'growth']);
+        Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
+        Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
+        Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
+
+        Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
+        Route::get('/inbox', [InboxController::class, 'index']);
+        Route::get('/inbox/members', [ConversationManagementController::class, 'members']);
+        Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);
+        Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);
+        Route::get('/inbox/{item}/notes', [ConversationManagementController::class, 'notes']);
+        Route::post('/inbox/{item}/notes', [ConversationManagementController::class, 'storeNote']);
+        Route::get('/inbox/threads', [InboxController::class, 'threads']);
+        Route::get('/inbox/threads/{channelAccount}/{senderId}', [InboxController::class, 'threadMessages']);
+        Route::patch('/inbox/{item}/read', [InboxController::class, 'markRead']);
+        Route::post('/inbox/{item}/reply', [InstagramReplyController::class, 'send']);
+        Route::get('/drafts', [DraftController::class, 'index']);
+        Route::post('/drafts', [DraftController::class, 'store']);
+        Route::patch('/drafts/{draft}', [DraftController::class, 'update']);
+        Route::delete('/drafts/{draft}', [DraftController::class, 'destroy']);
+        Route::get('/reply-templates', [ReplyTemplateController::class, 'index']);
+        Route::post('/reply-templates', [ReplyTemplateController::class, 'store']);
+        Route::patch('/reply-templates/{template}', [ReplyTemplateController::class, 'update']);
+        Route::delete('/reply-templates/{template}', [ReplyTemplateController::class, 'destroy']);
+        Route::get('/settings', [WorkspaceSettingController::class, 'index']);
+        Route::put('/settings', [WorkspaceSettingController::class, 'update']);
+    });
+});
