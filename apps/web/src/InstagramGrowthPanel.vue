@@ -34,7 +34,7 @@ const statusMessages: Record<string,string> = {
  instagram_insights_unavailable:'Meta belum menyediakan data pertumbuhan untuk periode ini.',
  instagram_rate_limited:'Meta membatasi sementara permintaan Insights untuk akun ini. Tunggu beberapa menit lalu segarkan kembali.',
 }
-const status = computed(()=>result.value?.reason ? statusMessages[result.value.reason] ?? 'Data pertumbuhan belum tersedia.' : '')
+const status = computed(()=>result.value?.reason ? statusMessages[result.value.reason] ?? 'Data pertumbuhan belum tersedia.' : 'Meta belum mengembalikan deret data pertumbuhan untuk rentang tanggal ini.')
 async function load(){
  if(!props.workspaceId){result.value=null;return}
  loading.value=true;error.value=''
@@ -56,11 +56,11 @@ watch(()=>[props.workspaceId,props.dateRange],()=>void load(),{immediate:true})
 <section class="growth-panel">
 <header class="growth-head"><div><span>FOLLOWER GROWTH · META API</span><h2>Pertumbuhan Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Metrik follows_and_unfollows</p><p>Pergerakan pengikut dari akun Instagram yang terhubung</p></div><div><button :disabled="loading || !workspaceId" @click="load">{{loading?'Memuat…':'↻ Refresh'}}</button></div></header>
 <div v-if="loading&&!result" class="growth-state">Mengambil pertumbuhan dari Meta…</div><div v-else-if="error" class="growth-state error">{{error}}</div><div v-else-if="result&&!result.available" class="growth-state"><b>Data pertumbuhan belum tersedia</b><p>{{status}}</p><small v-if="result.diagnostic" class="growth-diagnostic">Detail Meta: {{result.diagnostic}}</small></div>
-<template v-else-if="result?.available">
+<template v-else-if="result?.available && rows.length">
 <div class="growth-kpis"><article><span>Pengikut baru</span><b>{{totals.follows.toLocaleString('id-ID')}}</b></article><article><span>Berhenti mengikuti</span><b>{{totals.unfollows.toLocaleString('id-ID')}}</b></article><article><span>Net growth</span><b :class="{negative:totals.net<0}">{{totals.net>0?'+':''}}{{totals.net.toLocaleString('id-ID')}}</b></article></div>
 <div v-if="rows.length" class="growth-table"><div class="growth-row header"><span>Tanggal</span><span>Follows</span><span>Unfollows</span><span>Net</span></div><div v-for="(row,index) in rows" :key="index" class="growth-row"><span>{{row.date}}</span><b>{{row.follows.toLocaleString('id-ID')}}</b><b>{{row.unfollows.toLocaleString('id-ID')}}</b><b :class="{negative:row.net<0}">{{row.net>0?'+':''}}{{row.net.toLocaleString('id-ID')}}</b></div></div><p v-else class="growth-state">Meta belum mengembalikan deret data untuk periode ini.</p>
 </template>
-<p v-if="result?.range_limited" class="growth-foot">Meta membatasi data pertumbuhan hingga 90 hari terakhir. Rentang yang diminta disesuaikan ke batas yang tersedia.</p><p v-if="result?.fetched_at" class="growth-foot">Diperbarui {{new Date(result.fetched_at).toLocaleString('id-ID')}}. Data mengikuti batas periode yang disediakan Meta.</p>
+<p v-if="result?.range_limited" class="growth-foot">Meta membatasi data pertumbuhan hingga 30 hari terakhir. Rentang yang diminta disesuaikan ke batas yang tersedia.</p><p v-else-if="result?.available && !rows.length" class="growth-state">Meta belum mengembalikan deret data untuk periode ini. Nilai 0 tidak ditampilkan sebagai data aktual.</p><p v-if="result?.fetched_at" class="growth-foot">Diperbarui {{new Date(result.fetched_at).toLocaleString('id-ID')}}. Data mengikuti batas periode yang disediakan Meta.</p>
 </section>
 </template>
 <style scoped>
