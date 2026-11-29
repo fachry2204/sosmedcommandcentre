@@ -11,7 +11,7 @@ import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import ChannelAccounts from './ChannelAccounts.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
-const props=defineProps<{section:string;platform?:string;workspaceId?:number|null}>()
+const props=defineProps<{section:string;platform?:string;workspaceId?:number|null;dateRange?:string}>()
 const emit=defineEmits<{(event:'workspace-change',id:number|null):void}>()
 const platformName=computed(()=>({instagram:'Instagram',tiktok:'TikTok',facebook:'Facebook',youtube:'YouTube'}[props.platform??'instagram']??'Instagram'))
 const platformIcon=computed(()=>({instagram:Instagram,tiktok:Music2,facebook:Facebook,youtube:Youtube}[props.platform??'instagram']??Instagram))
@@ -104,7 +104,7 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div v-if="showDateEditor" class="date-editor"><label>Dari <input type="date" v-model="dateFrom"/></label><label>Sampai <input type="date" v-model="dateTo"/></label><button class="section-primary-btn" @click="showDateEditor=false">Terapkan</button></div>
 <template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
 <template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null"/></template>
-<template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
 <!-- Legacy visual reference retained below until live media publishing and insights are available. -->
 <template v-else-if="section==='Konten & Performa (demo)'">
 <div class="section-stats"><div class="section-stat"><span>Total Konten</span><b>2.416</b><small>Seluruh format</small></div><div class="section-stat"><span>Dipublikasikan</span><b>18</b><small>Dalam 7 hari</small></div><div class="section-stat"><span>Total Views</span><b>915K</b><small class="positive">↑ 16,2%</small></div><div class="section-stat"><span>Rata-rata Engagement</span><b>7,05%</b><small class="positive">↑ 0,8%</small></div></div>
