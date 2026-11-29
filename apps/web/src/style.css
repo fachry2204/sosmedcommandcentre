@@ -354,6 +354,7 @@ h1{font-size:30px}
 .ig-main{min-width:0;flex:1;background:radial-gradient(ellipse at 55% 0%,#171016 0%,#08080d 55%,#060609 100%)}
 .ig-topbar{height:84px;padding:0 28px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #2d2119;background:#09090e;position:relative;z-index:4}
 .top-spacer{flex:1}.mobile-brand{display:none;align-items:center;gap:9px;color:#ffad49;font-weight:700}
+.top-account-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto;min-width:0}
 .top-connect-instagram{height:48px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0 17px;border:1px solid #ff8a24;border-radius:11px;background:#ff8a2418;color:#ffad64;font-size:13px;font-weight:700;white-space:nowrap;transition:background .2s,border-color .2s}
 .top-connect-instagram:hover{background:#ff8a2430;border-color:#ffad49}
 .top-connect-instagram svg{flex-shrink:0}
