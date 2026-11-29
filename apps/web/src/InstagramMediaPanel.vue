@@ -11,8 +11,6 @@ const reason = ref('')
 const selected = ref('Semua')
 const page = ref(1)
 const perPage = 12
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
-const paginated = computed(() => filtered.value.slice((page.value - 1) * perPage, page.value * perPage))
 function dateStart(): Date {
   const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -28,6 +26,8 @@ const filtered = computed(() => items.value.filter(item => {
   if (selected.value === 'Carousel') return item.media_type === 'CAROUSEL_ALBUM'
   return true
 }))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
+const paginated = computed(() => filtered.value.slice((page.value - 1) * perPage, page.value * perPage))
 const metricLabels: Record<string, string> = { views: 'Views', reach: 'Jangkauan', likes: 'Likes', comments: 'Komentar', shares: 'Dibagikan', saved: 'Disimpan', total_interactions: 'Total interaksi' }
 function metricValue(data: InstagramMediaInsights | undefined, key: string): string {
   const metric = data?.metrics?.find(item => item.name === key)
