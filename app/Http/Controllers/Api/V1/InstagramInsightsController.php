@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 final class InstagramInsightsController
 {
     private const METRICS = [
-        'reach', 'follower_count', 'website_clicks', 'profile_views',
+        'reach', 'website_clicks', 'profile_views',
         'accounts_engaged', 'total_interactions', 'likes', 'comments',
         'shares', 'saves', 'replies', 'views', 'profile_links_taps',
     ];
@@ -109,8 +109,40 @@ final class InstagramInsightsController
 
             $metrics = collect($response->json('data', []))
                 ->filter(fn ($metric) => is_array($metric) && !empty($metric['name']))
-                ->values()
-                ->all();
+                ->values();
+
+            // follower_count is a lifetime snapshot metric. Meta rejects it when
+            // bundled with period metrics using metric_type=total_value.
+            try {
+                $followerResponse = Http::acceptJson()
+                    ->withToken($account->token_ciphertext)
+                    ->timeout(15)
+                    ->get('https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights', [
+                        'metric' => 'follower_count',
+                        'period' => 'lifetime',
+                    ]);
+
+                if ($followerResponse->successful()) {
+                    $metrics = $metrics->merge(
+                        collect($followerResponse->json('data', []))
+                            ->filter(fn ($metric) => is_array($metric) && !empty($metric['name']))
+                    );
+                } else {
+                    Log::info('Instagram follower_count snapshot unavailable', [
+                        'channel_account_id' => $account->id,
+                        'http_status' => $followerResponse->status(),
+                        'meta_error_code' => (int) $followerResponse->json('error.code', 0),
+                        'meta_error_message' => $followerResponse->json('error.message'),
+                    ]);
+                }
+            } catch (\\Throwable $exception) {
+                Log::info('Instagram follower_count snapshot request exception', [
+                    'channel_account_id' => $account->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+
+            $metrics = $metrics->values()->all();
 
             return response()->json(['data' => [
                 'available' => count($metrics) > 0,
