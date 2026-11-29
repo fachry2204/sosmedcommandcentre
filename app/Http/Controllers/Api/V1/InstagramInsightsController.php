@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\\Http\\Controllers\\Api\\V1;
 
-use App\Models\ChannelAccount;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use App\\Models\\ChannelAccount;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Http;
+use Illuminate\\Support\\Facades\\Log;
 
 final class InstagramInsightsController
 {
@@ -30,70 +30,111 @@ final class InstagramInsightsController
         $workspaceId = (int) $data['workspace_id'];
         abort_unless(DB::table('workspace_user')->where('workspace_id', $workspaceId)->where('user_id', $request->user()->id)->exists(), 403);
 
-        $query = ChannelAccount::query()->where('workspace_id', $workspaceId)->where('provider', 'instagram');
-        if (!empty($data['account_id'])) $query->whereKey((int) $data['account_id']);
+        $query = ChannelAccount::query()
+            ->where('workspace_id', $workspaceId)
+            ->where('provider', 'instagram');
+        if (!empty($data['account_id'])) {
+            $query->whereKey((int) $data['account_id']);
+        }
         $account = $query->first();
 
-        if (!$account) return response()->json(['data' => ['available' => false, 'reason' => 'instagram_account_not_connected', 'account' => null, 'metrics' => []]]);
+        if (!$account) {
+            return response()->json(['data' => [
+                'available' => false,
+                'reason' => 'instagram_account_not_connected',
+                'account' => null,
+                'metrics' => [],
+            ]]);
+        }
+
         if ($account->status !== 'connected' || blank($account->token_ciphertext)) {
-            return response()->json(['data' => ['available' => false, 'reason' => 'instagram_account_disconnected', 'account' => ['id' => $account->id, 'username' => $account->username], 'metrics' => []]]);
+            return response()->json(['data' => [
+                'available' => false,
+                'reason' => 'instagram_account_disconnected',
+                'account' => ['id' => $account->id, 'username' => $account->username],
+                'metrics' => [],
+            ]]);
         }
 
         $period = $data['period'] ?? 'day';
-        $baseUrl = 'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights';
-        $metrics = [];
-        $failures = [];
+        $params = [
+            'metric' => implode(',', self::METRICS),
+            'period' => $period,
+            'metric_type' => 'total_value',
+        ];
+        if (!empty($data['since'])) {
+            $params['since'] = strtotime($data['since']);
+        }
+        if (!empty($data['until'])) {
+            $params['until'] = strtotime($data['until']);
+        }
 
-        foreach (self::METRICS as $metricName) {
-            try {
-                $params = ['metric' => $metricName, 'period' => $period];
-                if (!empty($data['since'])) $params['since'] = strtotime($data['since']);
-                if (!empty($data['until'])) $params['until'] = strtotime($data['until']);
+        try {
+            // Meta accepts a comma-separated metric list. Fetching each metric separately
+            // caused a burst of requests and frequently hit Instagram's account rate limit.
+            $response = Http::acceptJson()
+                ->withToken($account->token_ciphertext)
+                ->timeout(25)
+                ->get('https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights', $params);
 
-                $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(15)->get($baseUrl, $params);
-                if ($response->successful()) {
-                    $returned = $response->json('data', []);
-                    foreach ($returned as $metric) {
-                        if (($metric['name'] ?? null) === $metricName) $metrics[] = $metric;
-                    }
-                    if (!collect($returned)->contains(fn (array $item) => ($item['name'] ?? null) === $metricName)) {
-                        $failures[$metricName] = ['code' => null, 'message' => 'Meta tidak mengembalikan nilai untuk metrik ini pada periode yang dipilih.'];
-                    }
-                    continue;
-                }
-
+            if (!$response->successful()) {
                 $code = (int) $response->json('error.code', 0);
-                $message = (string) ($response->json('error.message') ?? 'Permintaan metrik ditolak Meta.');
-                $failures[$metricName] = ['code' => $code, 'message' => $message];
-                Log::info('Instagram account insight metric unavailable', [
+                $message = (string) ($response->json('error.message') ?? 'Permintaan Insights ditolak Meta.');
+                Log::warning('Instagram account insights request failed', [
                     'channel_account_id' => $account->id,
-                    'metric' => $metricName,
                     'http_status' => $response->status(),
                     'meta_error_code' => $code,
                     'meta_error_message' => $message,
                 ]);
-            } catch (\Throwable $exception) {
-                $failures[$metricName] = ['code' => null, 'message' => $exception->getMessage()];
-                Log::warning('Instagram account insight metric exception', ['channel_account_id' => $account->id, 'metric' => $metricName, 'message' => $exception->getMessage()]);
+
+                $reason = match ($code) {
+                    190, 102 => 'instagram_reauthorization_required',
+                    200 => 'instagram_insights_permission_missing',
+                    3006 => 'instagram_audience_threshold_not_met',
+                    80002 => 'instagram_rate_limited',
+                    default => 'instagram_insights_unavailable',
+                };
+
+                return response()->json(['data' => [
+                    'available' => false,
+                    'reason' => $reason,
+                    'diagnostic' => $message,
+                    'meta_error_code' => $code,
+                    'account' => ['id' => $account->id, 'username' => $account->username],
+                    'period' => $period,
+                    'metrics' => [],
+                    'fetched_at' => now()->toIso8601String(),
+                ]]);
             }
+
+            $metrics = collect($response->json('data', []))
+                ->filter(fn ($metric) => is_array($metric) && !empty($metric['name']))
+                ->values()
+                ->all();
+
+            return response()->json(['data' => [
+                'available' => count($metrics) > 0,
+                'reason' => count($metrics) > 0 ? null : 'instagram_insights_unavailable',
+                'diagnostic' => count($metrics) > 0 ? null : 'Meta merespons tanpa mengembalikan metrik untuk periode ini.',
+                'account' => ['id' => $account->id, 'username' => $account->username],
+                'period' => $period,
+                'metrics' => $metrics,
+                'fetched_at' => now()->toIso8601String(),
+            ]]);
+        } catch (\\Throwable $exception) {
+            Log::warning('Instagram account insights request exception', [
+                'channel_account_id' => $account->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return response()->json(['data' => [
+                'available' => false,
+                'reason' => 'instagram_insights_unavailable',
+                'diagnostic' => 'Tidak dapat menghubungi Meta Graph API. Silakan coba segarkan kembali.',
+                'account' => ['id' => $account->id, 'username' => $account->username],
+                'period' => $period,
+                'metrics' => [],
+            ]], 502);
         }
-
-        $available = count($metrics) > 0;
-        $firstFailure = collect($failures)->first();
-        $reason = $available ? null : (
-            in_array($firstFailure['code'] ?? 0, [190, 102], true) ? 'instagram_reauthorization_required' :
-            (($firstFailure['code'] ?? 0) === 200 ? 'instagram_insights_permission_missing' : ((int) ($firstFailure['code'] ?? 0) === 3006 ? 'instagram_audience_threshold_not_met' : 'instagram_insights_unavailable'))
-        );
-
-        return response()->json(['data' => [
-            'available' => $available,
-            'reason' => $reason,
-            'account' => ['id' => $account->id, 'username' => $account->username],
-            'period' => $period,
-            'metrics' => $metrics,
-            'unavailable_metrics' => $failures,
-            'diagnostic' => $available ? null : ($firstFailure['message'] ?? 'Meta tidak mengembalikan data Insights.'),
-            'fetched_at' => now()->toIso8601String(),
-        ]]);
     }
 }
