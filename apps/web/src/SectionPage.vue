@@ -25,7 +25,7 @@ const platformProfile=computed(()=>{
  return profiles[props.platform??'instagram']??profiles.instagram
 })
 const titleMap:Record<string,string>={'Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
-const subtitleMap=computed<Record<string,string>>(()=>({
+const subtitleMap=computed(():Record<string,string>=>({
  Inbox:`Kelola ${platformProfile.value.inbox.toLowerCase()} dari ${platformName.value} D'MASIV.`,
  'Analisa Akun':`Pantau ${platformProfile.value.reach.toLowerCase()}, ${platformProfile.value.views.toLowerCase()}, dan ${platformProfile.value.engagement.toLowerCase()}.`,
  'Konten & Performa':`Kelola ${platformProfile.value.content.toLowerCase()} dan evaluasi performa D'MASIV.`,
