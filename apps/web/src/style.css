@@ -330,18 +330,18 @@ h1{font-size:30px}
 
 /* D'MASIV Instagram Command Center — black / orange neon reference */
 .ig-dashboard{--orange:#ff7a18;--orange2:#ffb02e;--amber:#ffc247;--panel:#0d0d12;--line:#352316;min-height:100vh;display:flex;background:#07070b;color:#f7f5f2;font-family:'DM Sans',sans-serif}
-.ig-sidebar{width:310px;flex:0 0 310px;min-height:100vh;position:sticky;top:0;height:100vh;overflow:hidden;padding:20px 12px 22px;background:linear-gradient(180deg,#0c0b12,#09090e 75%,#120b08);border-right:1px solid #49270e;display:flex;flex-direction:column;z-index:5}
-.ig-brand{display:flex;align-items:center;gap:14px;padding:0 10px 29px}
-.ig-logo{width:58px;height:58px;display:grid;place-items:center;border-radius:17px;background:linear-gradient(145deg,#ffb52e,#ff6a00 55%,#e33c21);box-shadow:0 0 18px #ff7a18a6,inset 0 0 9px #fff7;color:white}
-.ig-brand strong{font-family:Manrope,sans-serif;font-size:20px;line-height:1.05;letter-spacing:-.7px;display:block}
-.ig-brand small{display:block;color:#b8b2ae;font-size:12px;margin-top:8px;white-space:nowrap}
-.ig-nav{display:grid;gap:6px}
-.ig-nav button{width:100%;height:54px;border:1px solid transparent;background:transparent;color:#f0ece8;border-radius:13px;display:flex;align-items:center;gap:20px;padding:0 18px;font-size:16px;text-align:left;transition:.18s}
-.ig-nav button svg{color:#e6e0da;flex-shrink:0}
+.ig-sidebar{width:270px;flex:0 0 270px;min-height:100vh;position:sticky;top:0;height:100vh;overflow:hidden;padding:16px 10px 18px;background:linear-gradient(180deg,#0c0b12,#09090e 75%,#120b08);border-right:1px solid #49270e;display:flex;flex-direction:column;z-index:5}
+.ig-brand{display:flex;align-items:center;gap:11px;padding:0 8px 21px}
+.ig-logo{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#ffb52e,#ff6a00 55%,#e33c21);box-shadow:0 0 18px #ff7a18a6,inset 0 0 9px #fff7;color:white}
+.ig-brand strong{font-family:Manrope,sans-serif;font-size:16px;line-height:1.05;letter-spacing:-.7px;display:block}
+.ig-brand small{display:block;color:#b8b2ae;font-size:10px;margin-top:6px;white-space:nowrap}
+.ig-nav{display:grid;gap:4px}
+.ig-nav button{width:100%;height:44px;border:1px solid transparent;background:transparent;color:#f0ece8;border-radius:10px;display:flex;align-items:center;gap:13px;padding:0 14px;font-size:13px;text-align:left;transition:.18s}
+.ig-nav button svg{color:#e6e0da;flex-shrink:0;width:18px;height:18px}
 .ig-nav button:hover{background:#1c130e;border-color:#69350e}
 .ig-nav button.active{background:linear-gradient(100deg,#5a2607,#241309);border-color:#ff8a19;color:#fff;box-shadow:0 0 9px #ff7a18,0 0 25px #ff7a1855,inset 0 0 18px #ff7a1826}
 .ig-nav button.active svg{color:#ffc05a}
-.nav-badge{margin-left:auto;border-radius:20px;background:#ff4f80;color:white;padding:3px 10px;font-size:12px;box-shadow:0 0 12px #ff4f8070}
+.nav-badge{margin-left:auto;border-radius:20px;background:#ff4f80;color:white;padding:2px 8px;font-size:10px;box-shadow:0 0 12px #ff4f8070}
 .sidebar-wave{height:90px;margin-top:auto;margin-bottom:8px;position:relative;filter:drop-shadow(0 0 7px #ff7a18)}
 .sidebar-wave svg{width:100%;height:100%;overflow:visible}
 .ig-account-mini{display:flex;align-items:center;gap:13px;padding:16px 10px 14px;border:1px solid #63330f;border-radius:16px;background:linear-gradient(130deg,#1c120e,#0e0d12);box-shadow:0 0 20px #ff7a181a}
