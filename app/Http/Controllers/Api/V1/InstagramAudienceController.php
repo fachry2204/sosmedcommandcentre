@@ -103,12 +103,24 @@ final class InstagramAudienceController
         $maxSince = $now->copy()->subDays(89)->startOfDay();
         $since = !empty($range['since']) ? now()->parse($range['since'])->startOfDay() : $maxSince;
         $until = !empty($range['until']) ? now()->parse($range['until'])->endOfDay() : $now->copy()->endOfDay();
+        if ($until->gt($now->copy()->endOfDay())) {
+            $until = $now->copy()->endOfDay();
+        }
+
+        if ($until->lt($maxSince)) {
+            return response()->json(['data' => [
+                'available' => false,
+                'reason' => 'instagram_insights_unavailable',
+                'diagnostic' => 'Meta hanya menyediakan data follows_and_unfollows untuk rentang 90 hari terakhir. Periode yang dipilih berada di luar batas tersebut.',
+                'account' => ['id' => $account->id, 'username' => $account->username],
+                'period' => 'day',
+                'metrics' => [],
+            ]]);
+        }
+
         $rangeLimited = $since->lt($maxSince);
         if ($rangeLimited) {
             $since = $maxSince;
-        }
-        if ($until->gt($now->copy()->endOfDay())) {
-            $until = $now->copy()->endOfDay();
         }
 
         try {
