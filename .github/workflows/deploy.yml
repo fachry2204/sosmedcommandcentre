@@ -2,12 +2,6 @@ name: Deploy Sosmed Command Center to Plesk
 
 on:
   workflow_dispatch:
-    inputs:
-      run_migrations:
-        description: "Jalankan database migrations (centang hanya jika memang diperlukan)"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -26,7 +20,6 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      RUN_MIGRATIONS: ${{ inputs.run_migrations }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -107,13 +100,29 @@ jobs:
           echo "Using PHP: $(command -v php)"
           php -v
           cd "$DEPLOY_PATH"
+          # This application uses MySQL for cache, queue, and sessions; Redis is not required.
+          # Preserve the existing environment file before enforcing these production settings.
+          cp -p .env ".env.backup-$(date +%Y%m%d-%H%M%S)"
+          set_env() {
+            key="$1"
+            value="$2"
+            if grep -qE "^\${key}=" .env; then
+              sed -i "s|^\${key}=.*|\${key}=\${value}|" .env
+            else
+              printf '%s=%s\\n' "$key" "$value" >> .env
+            fi
+          }
+          set_env CACHE_STORE database
+          set_env QUEUE_CONNECTION database
+          set_env SESSION_DRIVER database
+          export CACHE_STORE=database QUEUE_CONNECTION=database SESSION_DRIVER=database
           php artisan down --retry=60 || true
           bring_app_up() { php artisan up || true; }
           trap bring_app_up EXIT
           composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
-          if [ "$RUN_MIGRATIONS" = "true" ]; then
-            php artisan migrate --force
-          fi
+          # Apply the repository migrations on every deployment; Laravel skips migrations
+          # that are already recorded in the migrations table.
+          php artisan migrate --force
           # Clear Laravel's file-based bootstrap caches individually.
           # Avoid optimize:clear here because it also clears the configured
           # application cache store, which currently points to unavailable Redis.
