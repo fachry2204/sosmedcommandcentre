@@ -503,3 +503,13 @@ h1{font-size:30px}
 @media(max-width:760px){.platform-switcher{gap:5px;margin-right:8px}.platform-icon{width:33px;height:33px;border-radius:10px}.platform-icon svg{width:17px;height:17px}}
 
 .platform-icon:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1);transform:none!important;box-shadow:none!important}.platform-icon:disabled:hover{color:#a6a6b4;border-color:rgba(255,255,255,.1)}
+
+
+/* Keep all workspace controls reachable on shorter screens. */
+.ig-sidebar{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#75401f transparent}
+.ig-sidebar::-webkit-scrollbar{width:6px}
+.ig-sidebar::-webkit-scrollbar-thumb{background:#75401f;border-radius:8px}
+.ig-sidebar .sidebar-wave{flex:0 0 90px}
+.ig-sidebar .instagram-connect{flex:0 0 auto;margin-top:12px}
+.ig-sidebar .channel-accounts{flex:0 0 auto}
+.ig-sidebar .manage-accounts{flex:0 0 auto;margin-bottom:8px}
