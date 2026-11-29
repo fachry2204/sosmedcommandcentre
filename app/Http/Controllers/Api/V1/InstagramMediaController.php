@@ -82,37 +82,59 @@ final class InstagramMediaController
 
         try {
             $base = 'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0');
-            $media = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$account->external_account_id.'/media', [
-                'fields' => 'id',
+            $mediaResponse = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$account->external_account_id.'/media', [
+                'fields' => 'id,media_type,media_product_type,like_count,comments_count',
                 'limit' => 50,
             ]);
-            if (!$media->successful()) return $this->unavailable('instagram_media_unavailable', $account);
-            $belongsToAccount = collect($media->json('data', []))->contains(fn (array $item) => (string) ($item['id'] ?? '') === $mediaId);
-            if (!$belongsToAccount) return response()->json(['message' => 'Konten tidak ditemukan pada akun Instagram workspace ini.'], 404);
+            if (!$mediaResponse->successful()) return $this->unavailable('instagram_media_unavailable', $account);
 
-            $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$mediaId.'/insights', [
-                'metric' => 'views,reach,likes,comments,shares,saved,total_interactions',
-            ]);
+            $media = collect($mediaResponse->json('data', []))->first(fn (array $item) => (string) ($item['id'] ?? '') === $mediaId);
+            if (!$media) return response()->json(['message' => 'Konten tidak ditemukan pada akun Instagram workspace ini.'], 404);
 
-            if (!$response->successful()) {
-                $code = (int) $response->json('error.code', 0);
-                Log::info('Instagram media insights unavailable', ['channel_account_id' => $account->id, 'media_id' => $mediaId, 'http_status' => $response->status(), 'meta_error_code' => $code]);
-                return response()->json(['data' => [
-                    'available' => false,
-                    'reason' => in_array($code, [190, 102], true) ? 'instagram_reauthorization_required' : ($code === 200 ? 'instagram_insights_permission_missing' : 'instagram_media_insights_unsupported'),
-                    'media_id' => $mediaId,
-                    'metrics' => [],
-                ]]);
+            // Request each metric separately. A metric unsupported for one media type
+            // must not cause every other valid metric to disappear.
+            $metrics = [];
+            $metricNames = ['views', 'reach', 'likes', 'comments', 'shares', 'saved', 'total_interactions'];
+            foreach ($metricNames as $metricName) {
+                $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(15)->get($base.'/'.$mediaId.'/insights', [
+                    'metric' => $metricName,
+                ]);
+                if ($response->successful()) {
+                    foreach ($response->json('data', []) as $metric) {
+                        $metrics[] = $metric;
+                    }
+                } else {
+                    $code = (int) $response->json('error.code', 0);
+                    Log::debug('Instagram media metric unavailable', [
+                        'channel_account_id' => $account->id,
+                        'media_id' => $mediaId,
+                        'metric' => $metricName,
+                        'http_status' => $response->status(),
+                        'meta_error_code' => $code,
+                    ]);
+                }
+            }
+
+            // These two fields are available directly on the media object and do
+            // not need the Insights endpoint.
+            foreach (['likes' => 'like_count', 'comments' => 'comments_count'] as $name => $field) {
+                if (isset($media[$field]) && !collect($metrics)->contains(fn (array $metric) => ($metric['name'] ?? null) === $name)) {
+                    $metrics[] = [
+                        'name' => $name,
+                        'period' => 'lifetime',
+                        'values' => [['value' => (int) $media[$field]]],
+                    ];
+                }
             }
 
             return response()->json(['data' => [
-                'available' => true,
-                'reason' => null,
+                'available' => count($metrics) > 0,
+                'reason' => count($metrics) > 0 ? null : 'instagram_media_insights_unavailable',
                 'media_id' => $mediaId,
-                'metrics' => $response->json('data', []),
+                'metrics' => $metrics,
                 'fetched_at' => now()->toIso8601String(),
             ]]);
-        } catch (\Throwable $exception) {
+        } catch (\\Throwable $exception) {
             Log::warning('Instagram media insights exception', ['channel_account_id' => $account->id, 'media_id' => $mediaId, 'message' => $exception->getMessage()]);
             return response()->json(['data' => ['available' => false, 'reason' => 'instagram_media_insights_unavailable', 'media_id' => $mediaId, 'metrics' => []]], 502);
         }
