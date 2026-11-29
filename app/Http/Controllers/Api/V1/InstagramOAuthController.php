@@ -122,6 +122,13 @@ final class InstagramOAuthController
 
             $accounts = collect($accountsResponse->json('data', []))
                 ->filter(fn ($account) => !empty($account['id']))
+                ->map(function (array $profile) use ($accessToken, $graphVersion): array {
+                    $profileResponse = Http::acceptJson()->withToken($accessToken)->timeout(15)
+                        ->get("https://graph.facebook.com/{$graphVersion}/".$profile['id'], [
+                            'fields' => 'id,username,name,profile_picture_url',
+                        ]);
+                    return $profileResponse->successful() ? array_merge($profile, $profileResponse->json()) : $profile;
+                })
                 ->values();
 
             if ($accounts->isEmpty()) {
@@ -140,13 +147,15 @@ final class InstagramOAuthController
                             'external_account_id' => (string) $profile['id'],
                         ],
                         [
-                            'display_name' => $profile['username'] ?? 'Instagram',
+                            'display_name' => $profile['name'] ?? $profile['username'] ?? 'Instagram',
                             'username' => $profile['username'] ?? null,
                             'status' => 'connected',
                             'token_ciphertext' => $accessToken,
                             'token_expires_at' => isset($tokenResponse['expires_in']) ? now()->addSeconds((int) $tokenResponse['expires_in']) : null,
                             'metadata' => [
                                 'login_method' => 'unified_login',
+                                'profile_picture_url' => $profile['profile_picture_url'] ?? null,
+                                'profile_name' => $profile['name'] ?? null,
                                 'client_business_id' => $businessId ?: null,
                                 'permissions' => ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'instagram_manage_insights'],
                             ],
