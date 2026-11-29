@@ -42,7 +42,7 @@ final class ChannelAccountController
                         'metadata' => $metadata,
                     ])->save();
                 }
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 // Retain previously saved profile data if Meta is temporarily unavailable.
             }
         }
