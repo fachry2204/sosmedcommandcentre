@@ -138,10 +138,19 @@ defineExpose({ openDialog })
 
 onMounted(() => {
   void refresh()
-  const result = new URLSearchParams(window.location.search).get('integration')
+  const params = new URLSearchParams(window.location.search)
+  const result = params.get('integration')
   if (result) {
     open.value = true
-    notice.value = result === 'instagram_connected' ? 'Instagram berhasil dihubungkan.' : 'Koneksi Instagram gagal atau dibatalkan.'
+    const messages: Record<string, string> = {
+      instagram_connected: 'Instagram berhasil dihubungkan ke workspace.',
+      instagram_error: 'Login Meta dibatalkan atau ditolak. Periksa izin dan akses akun di Meta.',
+      instagram_invalid_state: 'Sesi OAuth kedaluwarsa atau state tidak cocok. Silakan mulai koneksi dari awal.',
+      instagram_token_error: 'Meta menerima login, tetapi pertukaran authorization code menjadi access token gagal. Periksa App ID, App Secret, dan log Laravel.',
+      instagram_assets_error: 'Token berhasil diterima, tetapi Meta gagal mengembalikan aset Instagram. Periksa izin dan penugasan akun di Business Portfolio.',
+      instagram_no_accounts: 'Login berhasil, tetapi tidak ada akun Instagram profesional yang ditugaskan ke konfigurasi Meta ini.',
+    }
+    notice.value = messages[result] ?? 'Proses koneksi Instagram berakhir dengan status: ' + result
     window.history.replaceState({}, '', window.location.pathname + window.location.hash)
   }
 })
