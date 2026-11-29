@@ -106,7 +106,7 @@ onUnmounted(()=>{
 <InstagramMediaPanel :workspace-id="selectedWorkspaceId"/>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center</span><span><i></i> Data live hanya tersedia setelah akun diotorisasi Meta</span><nav class="ig-footer-links" aria-label="Tautan legal"><a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a><a href="/terms" target="_blank" rel="noopener noreferrer">Ketentuan Layanan</a></nav></footer>
 </div>
-<SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId"/>
+<SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" @workspace-change="selectedWorkspaceId=$event"/>
 </main>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun {{platformName}}</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
 </div>
