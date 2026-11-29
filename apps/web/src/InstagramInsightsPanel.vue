@@ -35,6 +35,7 @@ const statusMessage = computed(() => {
     instagram_reauthorization_required: 'Token Instagram tidak berlaku. Silakan hubungkan ulang akun.',
     instagram_insights_permission_missing: 'Izin Insights belum diberikan. Hubungkan ulang setelah izin instagram_business_manage_insights diaktifkan pada Meta App.',
     instagram_audience_threshold_not_met: 'Akun belum memenuhi ambang audiens minimum Meta untuk sebagian metrik Insights.',
+    instagram_rate_limited: 'Meta membatasi sementara permintaan Insights untuk akun ini. Tunggu beberapa menit lalu segarkan kembali.',
     instagram_insights_unavailable: 'Meta belum menyediakan data Insights untuk permintaan ini.',
   }
   return result.value?.reason ? messages[result.value.reason] ?? 'Data Insights belum tersedia.' : ''
