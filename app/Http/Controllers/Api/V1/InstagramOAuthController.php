@@ -71,6 +71,7 @@ final class InstagramOAuthController
             $tokenResponse = Http::acceptJson()->timeout(25)->get("https://graph.facebook.com/{$graphVersion}/oauth/access_token", [
                 'client_id' => $appId,
                 'client_secret' => $appSecret,
+                'redirect_uri' => $redirectUri,
                 'code' => (string) $request->query('code'),
             ]);
 
