@@ -45,6 +45,20 @@ function dateLabel(value?: string) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 watch([selected, () => props.dateRange], () => { page.value = 1 })
+async function loadVisibleInsights() {
+  if (!props.workspaceId) return
+  const missing = paginated.value.filter(item => !insights.value[item.id])
+  for (let offset = 0; offset < missing.length; offset += 4) {
+    const batch = missing.slice(offset, offset + 4)
+    const settled = await Promise.allSettled(batch.map(item => commandCenterApi.instagramMediaInsights(props.workspaceId!, item.id)))
+    const next = { ...insights.value }
+    settled.forEach((entry, index) => {
+      if (entry.status === 'fulfilled') next[batch[index].id] = entry.value.data
+    })
+    insights.value = next
+  }
+}
+watch([page, () => paginated.value.map(item => item.id).join(',')], () => { void loadVisibleInsights() })
 async function load() {
   if (!props.workspaceId) { items.value = []; reason.value = 'Pilih workspace untuk melihat konten Instagram.'; return }
   loading.value = true
@@ -69,15 +83,7 @@ async function load() {
     }
     items.value = collected.filter(item => !item.timestamp || new Date(item.timestamp) >= dateStart())
     page.value = 1
-    const next: Record<string, InstagramMediaInsights> = {}
-    for (let offset = 0; offset < items.value.length; offset += 6) {
-      const batch = items.value.slice(offset, offset + 6)
-      const settled = await Promise.allSettled(batch.map(item => commandCenterApi.instagramMediaInsights(props.workspaceId!, item.id)))
-      settled.forEach((entry, index) => {
-        if (entry.status === 'fulfilled') next[batch[index].id] = entry.value.data
-      })
-    }
-    insights.value = next
+    await loadVisibleInsights()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal memuat konten Instagram.'
   } finally {
