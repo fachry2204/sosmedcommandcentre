@@ -95,16 +95,29 @@ final class InstagramAudienceController
         if (!$account) return $this->unavailable('instagram_account_not_connected');
         if ($account->status !== 'connected' || blank($account->token_ciphertext)) return $this->unavailable('instagram_account_disconnected', $account);
 
-        $period = $request->query('period', 'day');
         $range = $request->validate(['since' => ['nullable', 'date'], 'until' => ['nullable', 'date', 'after_or_equal:since']]);
-        abort_unless(in_array($period, ['day', 'week', 'days_28', 'total_over_range'], true), 422, 'Periode pertumbuhan tidak valid.');
+
+        // follows_and_unfollows supports daily aggregation only in the current
+        // Instagram API. Meta limits this insight to a rolling 90-day window.
+        $now = now();
+        $maxSince = $now->copy()->subDays(89)->startOfDay();
+        $since = !empty($range['since']) ? now()->parse($range['since'])->startOfDay() : $maxSince;
+        $until = !empty($range['until']) ? now()->parse($range['until'])->endOfDay() : $now->copy()->endOfDay();
+        $rangeLimited = $since->lt($maxSince);
+        if ($rangeLimited) {
+            $since = $maxSince;
+        }
+        if ($until->gt($now->copy()->endOfDay())) {
+            $until = $now->copy()->endOfDay();
+        }
+
         try {
             $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($this->base($account), [
                 'metric' => 'follows_and_unfollows',
-                'period' => $period,
+                'period' => 'day',
                 'metric_type' => 'total_value',
-                ...(!empty($range['since']) ? ['since' => strtotime($range['since'])] : []),
-                ...(!empty($range['until']) ? ['until' => strtotime($range['until'])] : []),
+                'since' => $since->timestamp,
+                'until' => $until->timestamp,
             ]);
             if (!$response->successful()) {
                 $reason = $this->providerReason($response);
@@ -116,7 +129,10 @@ final class InstagramAudienceController
                 'available' => true,
                 'reason' => null,
                 'account' => ['id' => $account->id, 'username' => $account->username],
-                'period' => $period,
+                'period' => 'day',
+                'since' => $since->toDateString(),
+                'until' => $until->toDateString(),
+                'range_limited' => $rangeLimited,
                 'metrics' => $response->json('data', []),
                 'fetched_at' => now()->toIso8601String(),
             ]]);
