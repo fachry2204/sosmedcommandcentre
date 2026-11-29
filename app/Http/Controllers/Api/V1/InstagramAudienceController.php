@@ -33,7 +33,7 @@ final class InstagramAudienceController
     private function providerReason($response): string
     {
         $code = (int) $response->json('error.code', 0);
-        return in_array($code, [190, 102], true) ? 'instagram_reauthorization_required' : ($code === 200 ? 'instagram_insights_permission_missing' : ($code === 3006 ? 'instagram_audience_threshold_not_met' : 'instagram_insights_unavailable'));
+        return match ($code) { 190, 102 => 'instagram_reauthorization_required', 200 => 'instagram_insights_permission_missing', 3006 => 'instagram_audience_threshold_not_met', 80002 => 'instagram_rate_limited', default => 'instagram_insights_unavailable' };
     }
 
     public function audience(Request $request): JsonResponse
