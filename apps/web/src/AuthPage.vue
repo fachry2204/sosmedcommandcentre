@@ -4,7 +4,7 @@ import { Instagram, LockKeyhole } from 'lucide-vue-next'
 import { commandCenterApi } from './lib/api'
 
 const emit = defineEmits<{ (event: 'authenticated'): void }>()
-const email = ref('')
+const username = ref('')
 const password = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -13,10 +13,10 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await commandCenterApi.login(email.value.trim(), password.value)
+    await commandCenterApi.login(username.value.trim(), password.value)
     emit('authenticated')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Login gagal. Periksa email dan password.'
+    error.value = cause instanceof Error ? cause.message : 'Login gagal. Periksa username dan password.'
   } finally {
     busy.value = false
   }
@@ -30,10 +30,10 @@ async function submit() {
       <div class="auth-brand"><div class="auth-logo"><Instagram :size="28"/></div><div><strong>SOSMED COMMAND CENTER</strong><small>Social Media Management Platform</small></div></div>
       <div class="auth-heading"><span>SELAMAT DATANG KEMBALI</span><h1>Masuk ke akun Anda</h1><p>Kelola akun media sosial dan pantau performa dalam satu dashboard.</p></div>
       <form @submit.prevent="submit">
-        <label>Email<input v-model="email" type="email" autocomplete="username" placeholder="admin@sosmedcenter.local" required/></label>
+        <label>Username<input v-model="username" type="text" autocomplete="username" placeholder="Masukkan username" required/></label>
         <label>Password<input v-model="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required/></label>
         <p v-if="error" class="auth-error" role="alert">{{error}}</p>
-        <button type="submit" :disabled="busy || !email || !password"><LockKeyhole :size="17"/>{{busy?'Memeriksa...':'Masuk'}}</button>
+        <button type="submit" :disabled="busy || !username || !password"><LockKeyhole :size="17"/>{{busy?'Memeriksa...':'Masuk'}}</button>
       </form>
       <footer>© 2026 Sosmed Command Center · Secure workspace access</footer>
     </section>
