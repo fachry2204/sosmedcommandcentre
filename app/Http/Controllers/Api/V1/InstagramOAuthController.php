@@ -93,6 +93,26 @@ final class InstagramOAuthController
 
             $accessToken = (string) $tokenResponse->json('access_token');
 
+            // Read the actual granted scopes from Meta. Never assume that a scope
+            // was granted merely because it is listed in the app configuration.
+            $permissionsResponse = Http::acceptJson()->withToken($accessToken)->timeout(15)
+                ->get("https://graph.facebook.com/{$graphVersion}/me/permissions");
+            $grantedPermissions = $permissionsResponse->successful()
+                ? collect($permissionsResponse->json('data', []))
+                    ->filter(fn (array $permission) => ($permission['status'] ?? null) === 'granted')
+                    ->pluck('permission')
+                    ->values()
+                    ->all()
+                : [];
+
+            if (!$permissionsResponse->successful()) {
+                Log::warning('Meta permission inspection failed after Instagram login', [
+                    'http_status' => $permissionsResponse->status(),
+                    'meta_error_code' => $permissionsResponse->json('error.code'),
+                    'meta_error' => $permissionsResponse->json('error.message'),
+                ]);
+            }
+
             $businessResponse = Http::acceptJson()->withToken($accessToken)->timeout(25)
                 ->get("https://graph.facebook.com/{$graphVersion}/me", ['fields' => 'id,client_business_id']);
 
@@ -138,7 +158,7 @@ final class InstagramOAuthController
                 return redirect()->away($frontend.'/?integration=instagram_no_accounts');
             }
 
-            DB::transaction(function () use ($accounts, $accessToken, $businessId, $stateData, $tokenResponse): void {
+            DB::transaction(function () use ($accounts, $accessToken, $businessId, $stateData, $tokenResponse, $grantedPermissions): void {
                 foreach ($accounts as $profile) {
                     ChannelAccount::updateOrCreate(
                         [
@@ -157,7 +177,9 @@ final class InstagramOAuthController
                                 'profile_picture_url' => $profile['profile_picture_url'] ?? null,
                                 'profile_name' => $profile['name'] ?? null,
                                 'client_business_id' => $businessId ?: null,
-                                'permissions' => ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'instagram_manage_insights'],
+                                'permissions' => $grantedPermissions,
+                                'insights_permission_required_for_facebook_login' => 'instagram_manage_insights',
+                                'insights_permission_granted' => in_array('instagram_manage_insights', $grantedPermissions, true),
                             ],
                         ]
                     );
