@@ -91,7 +91,7 @@ jobs:
           ssh -i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" \
             -o IdentitiesOnly=yes -o BatchMode=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "bash -se" <<REMOTE
+            "DEPLOY_PATH='$DEPLOY_PATH' bash -se" <<'REMOTE'
           set -Eeuo pipefail
           # Plesk's non-interactive SSH shell may default to the system PHP 8.0.
           # Force the site's PHP 8.4 CLI for Composer and all Artisan commands.
@@ -124,8 +124,8 @@ jobs:
           # that are already recorded in the migrations table.
           php artisan migrate --force
           # Clear Laravel's file-based bootstrap caches individually.
-          # Avoid optimize:clear here because it also clears the configured
-          # application cache store, which currently points to unavailable Redis.
+          # Avoid optimize:clear because it clears the application cache store;
+          # targeted file-based cache clears are sufficient for this deployment.
           php artisan config:clear
           php artisan route:clear
           php artisan view:clear
