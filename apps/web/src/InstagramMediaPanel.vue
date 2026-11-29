@@ -5,6 +5,7 @@ import { commandCenterApi, type InstagramMedia, type InstagramMediaInsights } fr
 const props = defineProps<{ workspaceId: number | null; dateRange: string }>()
 const items = ref<InstagramMedia[]>([])
 const insights = ref<Record<string, InstagramMediaInsights>>({})
+const insightLoading = ref<Set<string>>(new Set())
 const loading = ref(false)
 const error = ref('')
 const reason = ref('')
@@ -40,7 +41,9 @@ const filtered = computed(() => items.value.filter(item => {
 const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
 const paginated = computed(() => filtered.value.slice((page.value - 1) * perPage, page.value * perPage))
 const metricLabels: Record<string, string> = { views: 'Views', reach: 'Jangkauan', likes: 'Likes', comments: 'Komentar', shares: 'Dibagikan', saved: 'Disimpan', total_interactions: 'Total interaksi' }
-function metricValue(data: InstagramMediaInsights | undefined, key: string): string {
+function metricValue(data: InstagramMediaInsights | undefined, key: string, fallback?: number, pending = false): string {
+  if (fallback !== undefined && fallback !== null) return new Intl.NumberFormat('id-ID').format(fallback)
+  if (!data && pending) return 'Memuat…'
   const metric = data?.metrics?.find(item => item.name === key)
   const value = metric?.total_value?.value ?? metric?.values?.[0]?.value
   if (typeof value === 'number') return new Intl.NumberFormat('id-ID').format(value)
@@ -59,14 +62,16 @@ watch([selected, () => props.dateRange], () => { page.value = 1 })
 async function loadVisibleInsights() {
   if (!props.workspaceId) return
   const missing = paginated.value.filter(item => !insights.value[item.id])
-  for (let offset = 0; offset < missing.length; offset += 4) {
-    const batch = missing.slice(offset, offset + 4)
+  for (let offset = 0; offset < missing.length; offset += 6) {
+    const batch = missing.slice(offset, offset + 6)
+    insightLoading.value = new Set([...insightLoading.value, ...batch.map(item => item.id)])
     const settled = await Promise.allSettled(batch.map(item => commandCenterApi.instagramMediaInsights(props.workspaceId!, item.id)))
     const next = { ...insights.value }
     settled.forEach((entry, index) => {
       if (entry.status === 'fulfilled') next[batch[index].id] = entry.value.data
     })
     insights.value = next
+    insightLoading.value = new Set([...insightLoading.value].filter(id => !batch.some(item => item.id === id)))
   }
 }
 watch([page, () => paginated.value.map(item => item.id).join(',')], () => { void loadVisibleInsights() })
@@ -77,6 +82,7 @@ async function load() {
   error.value = ''
   reason.value = ''
   insights.value = {}
+  insightLoading.value = new Set()
   try {
     let after: string | undefined
     const collected: InstagramMedia[] = []
@@ -131,12 +137,12 @@ onMounted(() => void load())
         <div class="media-card-body">
           <time>{{ dateLabel(item.timestamp) }}</time>
           <div class="media-kpis">
-            <div><span>Views</span><b>{{ metricValue(insights[item.id], 'views') }}</b></div>
-            <div><span>Jangkauan</span><b>{{ metricValue(insights[item.id], 'reach') }}</b></div>
-            <div><span>Likes</span><b>{{ metricValue(insights[item.id], 'likes') }}</b></div>
-            <div><span>Komentar</span><b>{{ metricValue(insights[item.id], 'comments') }}</b></div>
-            <div><span>Dibagikan</span><b>{{ metricValue(insights[item.id], 'shares') }}</b></div>
-            <div><span>Disimpan</span><b>{{ metricValue(insights[item.id], 'saved') }}</b></div>
+            <div><span>Views</span><b>{{ metricValue(insights[item.id], 'views', undefined, insightLoading.has(item.id)) }}</b></div>
+            <div><span>Jangkauan</span><b>{{ metricValue(insights[item.id], 'reach', undefined, insightLoading.has(item.id)) }}</b></div>
+            <div><span>Likes</span><b>{{ metricValue(insights[item.id], 'likes', item.like_count, insightLoading.has(item.id)) }}</b></div>
+            <div><span>Komentar</span><b>{{ metricValue(insights[item.id], 'comments', item.comments_count, insightLoading.has(item.id)) }}</b></div>
+            <div><span>Dibagikan</span><b>{{ metricValue(insights[item.id], 'shares', undefined, insightLoading.has(item.id)) }}</b></div>
+            <div><span>Disimpan</span><b>{{ metricValue(insights[item.id], 'saved', undefined, insightLoading.has(item.id)) }}</b></div>
           </div>
           <p v-if="insights[item.id] && !insights[item.id].available" class="media-unavailable">Insights konten tidak tersedia: {{ insights[item.id].reason }}</p>
           <a v-if="item.permalink" class="media-open" :href="item.permalink" target="_blank" rel="noreferrer">Buka di Instagram ↗</a>
