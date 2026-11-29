@@ -42,6 +42,29 @@ final class ApiV1Test extends TestCase
         $this->postJson('/api/v1/auth/login', ['username' => 'unknown_user', 'password' => 'wrong-password'])
             ->assertUnprocessable();
     }
+    public function test_authenticated_user_can_create_workspace_and_become_owner(): void
+    {
+        $user = User::create(['name' => 'Workspace Creator', 'email' => 'creator@example.test', 'password' => 'StrongPassword!2026']);
+
+        $response = $this->actingAs($user)
+            ->postJson('/api/v1/workspaces', ['name' => 'Brand Baru'])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Brand Baru')
+            ->assertJsonPath('data.role', 'owner');
+
+        $workspaceId = $response->json('data.id');
+        $this->assertDatabaseHas('workspace_user', [
+            'workspace_id' => $workspaceId,
+            'user_id' => $user->id,
+            'role' => 'owner',
+        ]);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/workspaces')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $workspaceId, 'name' => 'Brand Baru']);
+    }
+
     public function test_workspace_member_can_list_and_mark_inbox_items_read(): void
     {
         $user = User::create(['name' => 'Inbox Admin', 'email' => 'inbox@example.test', 'password' => 'StrongPassword!2026']);
