@@ -94,7 +94,6 @@ onMounted(() => void load())
         </div>
       </article>
     </div>
-    <p class="media-footnote">Angka ditampilkan hanya jika dikembalikan oleh API Meta. Metrik tertentu dapat berbeda menurut jenis konten dan kelayakan akun.</p>
   </section>
 </template>
 
