@@ -18,6 +18,8 @@ const accounts:Account[]=[
 {id:'dimensi',name:'Dimensi Suara',handle:'@dimensisuara',initials:'DS',avatar:'https://i.pravatar.cc/120?img=44',followers:'18.420',following:'304',posts:'218',engagement:'5,16%'}
 ]
 const authReady=ref(false), authenticated=ref(false)
+const appToast=ref<{type:'success'|'error';message:string}|null>(null)
+function handleAppNotification(event:Event){const detail=(event as CustomEvent<{type:'success'|'error';message:string}>).detail;if(detail?.message)appToast.value=detail}
 const instagramConnectRef=ref<InstanceType<typeof InstagramConnect> | null>(null)
 async function handleAuthenticated(){
  try{await commandCenterApi.me();authenticated.value=true}
@@ -101,11 +103,13 @@ onMounted(()=>{
  window.addEventListener('hashchange',syncHash)
  window.addEventListener('dashboard-refresh',refreshInboxBadge)
  window.addEventListener('dashboard-refresh',loadConnectedInstagramProfile)
+ window.addEventListener('app-notification',handleAppNotification)
 })
 onUnmounted(()=>{
  window.removeEventListener('hashchange',syncHash)
  window.removeEventListener('dashboard-refresh',refreshInboxBadge)
  window.removeEventListener('dashboard-refresh',loadConnectedInstagramProfile)
+ window.removeEventListener('app-notification',handleAppNotification)
 })
 </script>
 <template>
@@ -115,7 +119,7 @@ onUnmounted(()=>{
   <div class="ig-brand"><div class="ig-logo"><component :is="platformIcon" :size="30"/></div><div><strong>{{platformName}}<br/>Command Center</strong><small>Analisa · Interaksi · Pertumbuhan</small></div></div>
   <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge">{{item.badge}}</b></button></nav>
   <div class="sidebar-wave"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="M0 64 C45 5 60 100 112 56 S190 12 230 48 S270 68 300 20" fill="none" stroke="#ff7a18" stroke-width="2"/><path d="M0 77 C45 25 70 110 120 70 S200 35 245 65 S280 76 300 42" fill="none" stroke="#ffad33" stroke-width="1.5"/></svg></div>
-  <ChannelAccounts :workspace-id="selectedWorkspaceId"/><button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
+  <ChannelAccounts :workspace-id="selectedWorkspaceId" @disconnected="loadConnectedInstagramProfile"/><button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
 <main class="ig-main">
 <header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><InstagramConnect ref="instagramConnectRef" :show-trigger="false" @workspace-change="selectedWorkspaceId=$event" @logged-out="authenticated=false"/><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><button class="top-connect-instagram" @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{rangeLabel}}</b><small>{{rangeDateLabel}}</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in rangeOptions" :key="r" @click="chooseRange(r)">{{r}}</button><button @click="showCustomRange=!showCustomRange">Rentang Kustom…</button><div v-if="showCustomRange" class="range-custom"><label>Dari<input type="date" v-model="customFrom"/></label><label>Sampai<input type="date" v-model="customTo"/></label><button :disabled="!customFrom||!customTo||customFrom>customTo" @click="applyCustomRange">Terapkan</button></div></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><div class="top-avatar" :title="connectedInstagramProfile ? connectedInstagramProfile.username : 'Instagram belum terhubung'"><img v-if="connectedInstagramProfile?.metadata?.profile_picture_url" :src="connectedInstagramProfile.metadata.profile_picture_url" :alt="connectedInstagramProfile.username || 'Foto profil Instagram'" referrerpolicy="no-referrer"/><Instagram v-else :size="19"/></div></header>
@@ -136,6 +140,10 @@ onUnmounted(()=>{
 </div>
 <SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="selectedWorkspaceId=$event"/>
 </main>
+<div v-if="appToast" class="app-toast" :class="appToast.type" role="status" aria-live="polite"><Check v-if="appToast.type==='success'"/><X v-else/><span>{{appToast.message}}</span><button aria-label="Tutup notifikasi" @click="appToast=null"><X :size="15"/></button></div>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun {{platformName}}</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
 </div>
 </template>
+<style>
+.app-toast{position:fixed;right:24px;bottom:24px;z-index:3000;display:flex;align-items:center;gap:11px;max-width:min(440px,calc(100vw - 32px));padding:14px 16px;border:1px solid #286b51;border-radius:12px;background:#10251e;color:#c8ffe6;box-shadow:0 14px 42px #0009;font-size:13px}.app-toast.error{border-color:#7a3842;background:#2b151a;color:#ffd8de}.app-toast span{flex:1}.app-toast button{display:grid;place-items:center;border:0;background:transparent;color:inherit;cursor:pointer}
+</style>
