@@ -15,10 +15,14 @@ class AdminUserSeeder extends Seeder
             ['email' => 'admin@sosmedcenter.local'],
             [
                 'name' => 'Administrator',
+                'username' => 'admin',
                 'password' => 'admin123',
                 'email_verified_at' => now(),
             ]
         );
+
+        $user->username = 'admin';
+        $user->save();
 
         $workspace = Workspace::firstOrCreate(
             ['slug' => 'sosmedcenter-admin'],
