@@ -104,7 +104,7 @@ onUnmounted(()=>{
 <InstagramInsightsPanel :workspace-id="selectedWorkspaceId"/>
 <InstagramAudiencePanel :workspace-id="selectedWorkspaceId"/>
 <InstagramGrowthPanel :workspace-id="selectedWorkspaceId"/>
-<InstagramMediaPanel :workspace-id="selectedWorkspaceId"/>
+<InstagramMediaPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center</span><span><i></i> Data live hanya tersedia setelah akun diotorisasi Meta</span><nav class="ig-footer-links" aria-label="Tautan legal"><a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a><a href="/terms" target="_blank" rel="noopener noreferrer">Ketentuan Layanan</a></nav></footer>
 </div>
 <SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" @workspace-change="selectedWorkspaceId=$event"/>
