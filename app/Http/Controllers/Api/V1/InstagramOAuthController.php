@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
@@ -22,28 +23,35 @@ final class InstagramOAuthController
         $isMember = DB::table('workspace_user')->where('workspace_id', $workspaceId)->where('user_id', $userId)->exists();
         abort_unless($isMember, 403, 'Anda tidak memiliki akses ke workspace ini.');
 
-        $appId = config('services.meta.app_id');
-        $redirectUri = config('services.meta.redirect_uri');
-        abort_if(blank($appId) || blank($redirectUri), 503, 'Konfigurasi Meta OAuth belum lengkap.');
+        $appId = (string) config('services.meta.app_id');
+        $configId = (string) config('services.meta.login_config_id');
+        $redirectUri = (string) config('services.meta.redirect_uri');
+        abort_if($appId === '' || $configId === '' || $redirectUri === '', 503, 'Konfigurasi Meta Unified Login belum lengkap. Isi META_APP_ID, META_LOGIN_CONFIG_ID, dan META_REDIRECT_URI di server.');
 
         $state = Str::random(64);
         Cache::put('meta_instagram_oauth:'.$state, ['workspace_id' => $workspaceId, 'user_id' => $userId], now()->addMinutes(10));
 
         $query = http_build_query([
             'client_id' => $appId,
+            'config_id' => $configId,
             'redirect_uri' => $redirectUri,
             'response_type' => 'code',
-            'scope' => implode(',', ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages', 'instagram_business_manage_insights']),
+            'display' => 'popup',
+            'prompt' => 'login',
             'state' => $state,
         ]);
 
-        return response()->json(['data' => ['authorization_url' => 'https://www.instagram.com/oauth/authorize?'.$query]]);
+        return response()->json(['data' => ['authorization_url' => 'https://www.facebook.com/dialog/oauth?'.$query]]);
     }
 
     public function callback(Request $request): RedirectResponse
     {
         $frontend = rtrim((string) config('services.meta.frontend_url'), '/');
         if ($request->filled('error')) {
+            Log::warning('Instagram Unified Login canceled or rejected', [
+                'error' => $request->query('error'),
+                'error_reason' => $request->query('error_reason'),
+            ]);
             return redirect()->away($frontend.'/?integration=instagram_error');
         }
 
@@ -55,52 +63,96 @@ final class InstagramOAuthController
 
         $appId = (string) config('services.meta.app_id');
         $appSecret = (string) config('services.meta.app_secret');
-        $redirectUri = (string) config('services.meta.redirect_uri');
+        $graphVersion = (string) config('services.meta.graph_version', 'v27.0');
+        abort_if($appId === '' || $appSecret === '', 503, 'Konfigurasi Meta App belum lengkap.');
 
-        $shortResponse = Http::asForm()->post('https://api.instagram.com/oauth/access_token', [
-            'client_id' => $appId,
-            'client_secret' => $appSecret,
-            'grant_type' => 'authorization_code',
-            'redirect_uri' => $redirectUri,
-            'code' => $request->query('code'),
-        ])->throw()->json();
+        try {
+            $tokenResponse = Http::acceptJson()->timeout(25)->get("https://graph.facebook.com/{$graphVersion}/oauth/access_token", [
+                'client_id' => $appId,
+                'client_secret' => $appSecret,
+                'code' => (string) $request->query('code'),
+            ]);
 
-        $shortToken = $shortResponse['access_token'] ?? null;
-        abort_unless(is_string($shortToken) && $shortToken !== '', 502, 'Meta tidak mengembalikan access token.');
+            if (!$tokenResponse->successful() || blank($tokenResponse->json('access_token'))) {
+                Log::error('Meta Unified Login token exchange failed', [
+                    'http_status' => $tokenResponse->status(),
+                    'meta_error' => $tokenResponse->json('error.message'),
+                    'meta_error_code' => $tokenResponse->json('error.code'),
+                ]);
+                return redirect()->away($frontend.'/?integration=instagram_token_error');
+            }
 
-        $longResponse = Http::get('https://graph.instagram.com/access_token', [
-            'grant_type' => 'ig_exchange_token',
-            'client_secret' => $appSecret,
-            'access_token' => $shortToken,
-        ])->throw()->json();
+            $accessToken = (string) $tokenResponse->json('access_token');
 
-        $longToken = $longResponse['access_token'] ?? null;
-        abort_unless(is_string($longToken) && $longToken !== '', 502, 'Gagal memperoleh long-lived token Instagram.');
+            $businessResponse = Http::acceptJson()->withToken($accessToken)->timeout(25)
+                ->get("https://graph.facebook.com/{$graphVersion}/me", ['fields' => 'id,client_business_id']);
 
-        $profile = Http::get('https://graph.instagram.com/me', [
-            'fields' => 'user_id,username,name',
-            'access_token' => $longToken,
-        ])->throw()->json();
+            if (!$businessResponse->successful()) {
+                Log::error('Meta Unified Login client business lookup failed', [
+                    'http_status' => $businessResponse->status(),
+                    'meta_error' => $businessResponse->json('error.message'),
+                    'meta_error_code' => $businessResponse->json('error.code'),
+                ]);
+                return redirect()->away($frontend.'/?integration=instagram_assets_error');
+            }
 
-        $externalId = (string) ($profile['user_id'] ?? $profile['id'] ?? '');
-        abort_if($externalId === '', 502, 'ID akun Instagram tidak ditemukan dari respons Meta.');
+            $businessId = (string) $businessResponse->json('client_business_id', '');
+            $accountsResponse = Http::acceptJson()->withToken($accessToken)->timeout(25)
+                ->get("https://graph.facebook.com/{$graphVersion}/me/assigned_instagram_accounts", [
+                    'fields' => 'id,username',
+                ]);
 
-        ChannelAccount::updateOrCreate(
-            [
-                'workspace_id' => (int) $stateData['workspace_id'],
-                'provider' => 'instagram',
-                'external_account_id' => $externalId,
-            ],
-            [
-                'display_name' => $profile['name'] ?? $profile['username'] ?? 'Instagram',
-                'username' => $profile['username'] ?? null,
-                'status' => 'connected',
-                'token_ciphertext' => $longToken,
-                'token_expires_at' => isset($longResponse['expires_in']) ? now()->addSeconds((int) $longResponse['expires_in']) : null,
-                'metadata' => ['scopes' => ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages', 'instagram_business_manage_insights']],
-            ]
-        );
+            if (!$accountsResponse->successful()) {
+                Log::error('Meta Unified Login Instagram asset lookup failed', [
+                    'http_status' => $accountsResponse->status(),
+                    'meta_error' => $accountsResponse->json('error.message'),
+                    'meta_error_code' => $accountsResponse->json('error.code'),
+                ]);
+                return redirect()->away($frontend.'/?integration=instagram_assets_error');
+            }
 
-        return redirect()->away($frontend.'/?integration=instagram_connected');
+            $accounts = collect($accountsResponse->json('data', []))
+                ->filter(fn ($account) => !empty($account['id']))
+                ->values();
+
+            if ($accounts->isEmpty()) {
+                Log::warning('Meta Unified Login returned no assigned Instagram accounts', [
+                    'client_business_id' => $businessId ?: null,
+                ]);
+                return redirect()->away($frontend.'/?integration=instagram_no_accounts');
+            }
+
+            DB::transaction(function () use ($accounts, $accessToken, $businessId, $stateData, $tokenResponse): void {
+                foreach ($accounts as $profile) {
+                    ChannelAccount::updateOrCreate(
+                        [
+                            'workspace_id' => (int) $stateData['workspace_id'],
+                            'provider' => 'instagram',
+                            'external_account_id' => (string) $profile['id'],
+                        ],
+                        [
+                            'display_name' => $profile['username'] ?? 'Instagram',
+                            'username' => $profile['username'] ?? null,
+                            'status' => 'connected',
+                            'token_ciphertext' => $accessToken,
+                            'token_expires_at' => isset($tokenResponse['expires_in']) ? now()->addSeconds((int) $tokenResponse['expires_in']) : null,
+                            'metadata' => [
+                                'login_method' => 'unified_login',
+                                'client_business_id' => $businessId ?: null,
+                                'permissions' => ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'instagram_manage_insights'],
+                            ],
+                        ]
+                    );
+                }
+            });
+
+            return redirect()->away($frontend.'/?integration=instagram_connected');
+        } catch (\Throwable $exception) {
+            Log::error('Instagram Unified Login callback exception', [
+                'exception' => get_class($exception),
+                'message' => $exception->getMessage(),
+            ]);
+            return redirect()->away($frontend.'/?integration=instagram_token_error');
+        }
     }
 }
