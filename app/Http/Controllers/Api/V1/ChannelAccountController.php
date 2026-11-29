@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Crypt;
 
 final class ChannelAccountController
 {
@@ -54,7 +55,17 @@ final class ChannelAccountController
     public function disconnect(Request $request, ChannelAccount $account): JsonResponse
     {
         $this->access($request, (int) $account->workspace_id);
-        $account->forceFill(['status' => 'disconnected', 'token_ciphertext' => null])->save();
+        // Update the production table directly. The encrypted token column is NOT NULL,
+        // so store an encrypted empty string instead of assigning NULL through Eloquent.
+        DB::table('channel_accounts')
+            ->where('id', $account->id)
+            ->where('workspace_id', $account->workspace_id)
+            ->update([
+                'status' => 'disconnected',
+                'token_ciphertext' => Crypt::encryptString(''),
+                'token_expires_at' => null,
+                'updated_at' => now(),
+            ]);
 
         return response()->json(['disconnected' => true]);
     }
