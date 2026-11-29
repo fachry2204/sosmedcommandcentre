@@ -1,0 +1,11 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+$frontendIndex = public_path('frontend/index.html');
+
+Route::get('/{path?}', function () use ($frontendIndex) {
+    abort_unless(is_file($frontendIndex), 404, 'Frontend belum tersedia. Jalankan npm run build terlebih dahulu.');
+
+    return response()->file($frontendIndex);
+})->where('path', '^(?!api(?:/|$)|up$).*$');
