@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import SectionPage from './SectionPage.vue'
 import InstagramConnect from './InstagramConnect.vue'
 import ChannelAccounts from './ChannelAccounts.vue'
@@ -7,6 +7,7 @@ import InstagramInsightsPanel from './InstagramInsightsPanel.vue'
 import InstagramAudiencePanel from './InstagramAudiencePanel.vue'
 import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import InstagramMediaPanel from './InstagramMediaPanel.vue'
+import { commandCenterApi } from './lib/api'
 import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
 type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
 const accounts:Account[]=[
@@ -34,23 +35,44 @@ const platformMetrics=computed(()=>{
 function selectPlatform(id:string){if(id!=='instagram')return;activePlatform.value='instagram';activeNav.value='Dashboard';if(window.location.hash!=='#dashboard')window.location.hash='dashboard'}
 const activeId=ref('dmasiv'), showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showNotifications=ref(false), activeNav=ref('Dashboard'), lastRefresh=ref('')
 const account=computed(()=>accounts.find(a=>a.id===activeId.value)??accounts[0])
-const comments=[
-{user:'musikindonesia_id',text:'Keren banget penampilannya, sukses terus! 🔥',time:'2 menit lalu',avatar:'https://i.pravatar.cc/80?img=13'},
-{user:'masivers_official',text:'Mantap abang 👏 ditunggu karya berikutnya!',time:'5 menit lalu',avatar:'https://i.pravatar.cc/80?img=14'},
-{user:'dimaspratama__',text:'Boleh sharing cerita di balik lagu ini?',time:'7 menit lalu',avatar:'https://i.pravatar.cc/80?img=15'},
-{user:'sarah.tech',text:'Ini pakai tools apa ya?',time:'10 menit lalu',avatar:'https://i.pravatar.cc/80?img=16'},
-{user:'studio13nadi',text:'Keren! Semangat terus 🚀',time:'12 menit lalu',avatar:'https://i.pravatar.cc/80?img=17'}
-]
-const unreadComments=ref(67), unreadDM=ref(57)
-const navItems=[{label:'Dashboard',icon:LayoutDashboard},{label:'Inbox',icon:Inbox,badge:'124'},{label:'Analisa Akun',icon:ChartNoAxesColumnIncreasing},{label:'Konten & Performa',icon:GalleryVerticalEnd},{label:'Audiens',icon:Users},{label:'Pertumbuhan',icon:TrendingUp},{label:'Laporan & Ekspor',icon:FileText},{label:'Automasi & Respon',icon:Bot},{label:'Pengaturan',icon:Settings}]
+const unreadInboxCount=ref(0)
+const navItems=computed(()=>[
+ {label:'Dashboard',icon:LayoutDashboard},
+ {label:'Inbox',icon:Inbox,...(unreadInboxCount.value>0?{badge:String(unreadInboxCount.value)}:{})},
+ {label:'Analisa Akun',icon:ChartNoAxesColumnIncreasing},
+ {label:'Konten & Performa',icon:GalleryVerticalEnd},
+ {label:'Audiens',icon:Users},
+ {label:'Pertumbuhan',icon:TrendingUp},
+ {label:'Laporan & Ekspor',icon:FileText},
+ {label:'Automasi & Respon',icon:Bot},
+ {label:'Pengaturan',icon:Settings}
+])
+async function refreshInboxBadge(){
+ const workspaceId=selectedWorkspaceId.value
+ if(!workspaceId){unreadInboxCount.value=0;return}
+ try{
+  const result=await commandCenterApi.inboxStats(workspaceId)
+  if(selectedWorkspaceId.value===workspaceId) unreadInboxCount.value=Math.max(0,Number(result.data.summary.unread)||0)
+ }catch{
+  // Keep the last successful count; never replace a failed live request with demo data.
+ }
+}
 const growth=[38,47,55,54,66,76,87]
 const maxGrowth=Math.max(...growth)
 function selectAccount(id:string){activeId.value=id;showAccounts.value=false}
 function openSection(label:string){activeNav.value=label;const slug=label==='Dashboard'?'dashboard':label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan');if(window.location.hash!=='#'+slug)window.location.hash=slug}
 function syncHash(){const slug=window.location.hash.slice(1);const match=navItems.find(x=>(x.label==='Dashboard'?'dashboard':x.label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan'))===slug);if(match)activeNav.value=match.label}
 function refreshDashboard(){lastRefresh.value=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});window.dispatchEvent(new CustomEvent('dashboard-refresh'))}
-onMounted(()=>{syncHash();window.addEventListener('hashchange',syncHash)})
-onUnmounted(()=>window.removeEventListener('hashchange',syncHash))
+watch(selectedWorkspaceId,()=>{void refreshInboxBadge()},{immediate:true})
+onMounted(()=>{
+ syncHash()
+ window.addEventListener('hashchange',syncHash)
+ window.addEventListener('dashboard-refresh',refreshInboxBadge)
+})
+onUnmounted(()=>{
+ window.removeEventListener('hashchange',syncHash)
+ window.removeEventListener('dashboard-refresh',refreshInboxBadge)
+})
 </script>
 <template>
 <div class="ig-dashboard">
