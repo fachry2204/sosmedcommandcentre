@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramGrowthResponse } from './lib/api'
-const props = defineProps<{ workspaceId: number | null }>()
+const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
 const period = ref('day')
 const result = ref<InstagramGrowthResponse | null>(null)
 const loading = ref(false)
@@ -28,7 +28,7 @@ const statusMessages: Record<string,string> = {
 }
 const status = computed(()=>result.value?.reason ? statusMessages[result.value.reason] ?? 'Data pertumbuhan belum tersedia.' : '')
 async function load(){if(!props.workspaceId){result.value=null;return}loading.value=true;error.value='';try{result.value=(await commandCenterApi.instagramGrowth(props.workspaceId,period.value)).data}catch(cause){error.value=cause instanceof Error?cause.message:'Gagal mengambil data pertumbuhan.';result.value=null}finally{loading.value=false}}
-watch(()=>props.workspaceId,()=>void load());watch(period,()=>void load());onMounted(()=>void load())
+watch(()=>[props.workspaceId,props.dateRange],()=>{const range=props.dateRange??'7 Hari Terakhir';const days=range.startsWith('custom:')?Math.ceil((new Date(range.split(':')[2]).getTime()-new Date(range.split(':')[1]).getTime())/86400000)+1:Number(range.match(/\\d+/)?.[0]||7);period.value=days<=1?'day':days<=7?'week':'days_28';void load()});watch(period,()=>void load());onMounted(()=>void load())
 </script>
 <template>
 <section class="growth-panel">
