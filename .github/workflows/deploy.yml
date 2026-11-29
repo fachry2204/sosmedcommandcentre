@@ -122,7 +122,6 @@ jobs:
           php artisan view:clear
           php artisan event:clear
           php artisan config:cache
-          php artisan view:cache
           php artisan up
           trap - EXIT
           REMOTE
