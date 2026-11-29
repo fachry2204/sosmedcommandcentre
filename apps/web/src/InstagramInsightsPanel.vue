@@ -49,7 +49,7 @@ async function load() {
     let since: string | undefined
     let until: string | undefined
     if (range.startsWith('custom:')) { const parts = range.split(':'); since = parts[1]; until = parts[2] }
-    else { const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()); const days = range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? today.getDate() : Number(range.match(/\\d+/)?.[0] || 7); if (range === 'Bulan Ini') start.setDate(1); else start.setDate(start.getDate() - days + 1); since = toIso(start); until = toIso(today) }
+    else { const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()); const days = range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? today.getDate() : Number(range.match(/\d+/)?.[0] || 7); if (range === 'Bulan Ini') start.setDate(1); else start.setDate(start.getDate() - days + 1); since = toIso(start); until = toIso(today) }
     const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: period.value, since, until })
     result.value = response.data
   } catch (cause) {
