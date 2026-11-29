@@ -45,7 +45,7 @@ final class InstagramMediaController
 
         try {
             $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get(
-                'https://graph.instagram.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/media',
+                'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/media',
                 [
                     'fields' => 'id,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count',
                     'limit' => $limit,
@@ -80,7 +80,7 @@ final class InstagramMediaController
         if ($account->status !== 'connected' || blank($account->token_ciphertext)) return $this->unavailable('instagram_account_disconnected', $account);
 
         try {
-            $base = 'https://graph.instagram.com/'.config('services.meta.graph_version', 'v27.0');
+            $base = 'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0');
             $media = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$account->external_account_id.'/media', [
                 'fields' => 'id',
                 'limit' => 50,
