@@ -114,7 +114,13 @@ jobs:
           if [ "$RUN_MIGRATIONS" = "true" ]; then
             php artisan migrate --force
           fi
-          php artisan optimize:clear
+          # Clear Laravel's file-based bootstrap caches individually.
+          # Avoid optimize:clear here because it also clears the configured
+          # application cache store, which currently points to unavailable Redis.
+          php artisan config:clear
+          php artisan route:clear
+          php artisan view:clear
+          php artisan event:clear
           php artisan config:cache
           php artisan view:cache
           php artisan up
