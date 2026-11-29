@@ -87,11 +87,14 @@ final class InstagramAudienceController
         if ($account->status !== 'connected' || blank($account->token_ciphertext)) return $this->unavailable('instagram_account_disconnected', $account);
 
         $period = $request->query('period', 'day');
+        $range = $request->validate(['since' => ['nullable', 'date'], 'until' => ['nullable', 'date', 'after_or_equal:since']]);
         abort_unless(in_array($period, ['day', 'week', 'days_28'], true), 422, 'Periode pertumbuhan tidak valid.');
         try {
             $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($this->base($account), [
                 'metric' => 'follows_and_unfollows',
                 'period' => $period,
+                ...(!empty($range['since']) ? ['since' => strtotime($range['since'])] : []),
+                ...(!empty($range['until']) ? ['until' => strtotime($range['until'])] : []),
             ]);
             if (!$response->successful()) return $this->unavailable($this->providerReason($response), $account);
             return response()->json(['data' => [
