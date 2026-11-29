@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import SectionPage from './SectionPage.vue'
+import AuthPage from './AuthPage.vue'
 import InstagramConnect from './InstagramConnect.vue'
 import ChannelAccounts from './ChannelAccounts.vue'
 import InstagramInsightsPanel from './InstagramInsightsPanel.vue'
 import InstagramAudiencePanel from './InstagramAudiencePanel.vue'
 import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import InstagramMediaPanel from './InstagramMediaPanel.vue'
-import { commandCenterApi } from './lib/api'
+import { commandCenterApi, getApiToken, setApiToken } from './lib/api'
 import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
 type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
 const accounts:Account[]=[
@@ -16,6 +17,11 @@ const accounts:Account[]=[
 {id:'soundfresh',name:'Soundfresh.ID',handle:'@soundfresh.id',initials:'SF',avatar:'https://i.pravatar.cc/120?img=47',followers:'42.860',following:'512',posts:'386',engagement:'6,24%'},
 {id:'dimensi',name:'Dimensi Suara',handle:'@dimensisuara',initials:'DS',avatar:'https://i.pravatar.cc/120?img=44',followers:'18.420',following:'304',posts:'218',engagement:'5,16%'}
 ]
+const authReady=ref(false), authenticated=ref(false)
+async function handleAuthenticated(){
+ try{await commandCenterApi.me();authenticated.value=true}
+ catch{setApiToken(null);authenticated.value=false}
+}
 const activePlatform=ref('instagram')
 const selectedWorkspaceId=ref<number|null>(null)
 const platforms=[{id:'instagram',label:'Instagram',icon:Instagram,disabled:false},{id:'tiktok',label:'TikTok',icon:Music2,disabled:true},{id:'facebook',label:'Facebook',icon:Facebook,disabled:true},{id:'youtube',label:'YouTube',icon:Youtube,disabled:true}]
@@ -65,6 +71,13 @@ function syncHash(){const slug=window.location.hash.slice(1);const match=navItem
 function refreshDashboard(){lastRefresh.value=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});window.dispatchEvent(new CustomEvent('dashboard-refresh'))}
 watch(selectedWorkspaceId,()=>{void refreshInboxBadge()},{immediate:true})
 onMounted(()=>{
+ void (async()=>{
+  if(getApiToken()){
+   try{await commandCenterApi.me();authenticated.value=true}
+   catch{setApiToken(null);authenticated.value=false}
+  }
+  authReady.value=true
+ })()
  syncHash()
  window.addEventListener('hashchange',syncHash)
  window.addEventListener('dashboard-refresh',refreshInboxBadge)
@@ -75,7 +88,8 @@ onUnmounted(()=>{
 })
 </script>
 <template>
-<div class="ig-dashboard">
+<AuthPage v-if="authReady && !authenticated" @authenticated="handleAuthenticated"/>
+<div v-else-if="authReady && authenticated" class="ig-dashboard">
 <aside class="ig-sidebar">
   <div class="ig-brand"><div class="ig-logo"><component :is="platformIcon" :size="30"/></div><div><strong>{{platformName}}<br/>Command Center</strong><small>Analisa · Interaksi · Pertumbuhan</small></div></div>
   <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge">{{item.badge}}</b></button></nav>
