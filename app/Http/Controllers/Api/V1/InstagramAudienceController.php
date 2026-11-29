@@ -105,7 +105,8 @@ final class InstagramAudienceController
         if ($until->gt($now)) {
             $until = $now->copy();
         }
-        $maxSince = $until->copy()->subSeconds(30 * 24 * 60 * 60);
+        // Keep a one-minute safety margin: Meta rejects requests that land exactly on its 30-day boundary.
+        $maxSince = $until->copy()->subSeconds((30 * 24 * 60 * 60) - 60);
         $since = !empty($range['since']) ? now()->parse($range['since'])->startOfDay() : $maxSince;
         $rangeLimited = $since->lt($maxSince);
 
