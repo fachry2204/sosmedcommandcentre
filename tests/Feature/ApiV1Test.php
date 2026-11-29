@@ -95,6 +95,7 @@ final class ApiV1Test extends TestCase
         config([
             'services.meta.app_id' => '123456789',
             'services.meta.app_secret' => 'test-app-secret',
+            'services.meta.redirect_uri' => 'https://sosmed.garudaserver.cloud/api/v1/integrations/instagram/callback',
             'services.meta.graph_version' => 'v27.0',
             'services.meta.frontend_url' => 'https://sosmed.garudaserver.cloud',
         ]);
@@ -118,6 +119,14 @@ final class ApiV1Test extends TestCase
 
         $this->get('/api/v1/integrations/instagram/callback?code=authorization-code&state='.$state)
             ->assertRedirect('https://sosmed.garudaserver.cloud/?integration=instagram_connected');
+
+        \\Illuminate\\Support\\Facades\\Http::assertSent(function ($request): bool {
+            return str_contains($request->url(), '/oauth/access_token')
+                && $request['client_id'] === '123456789'
+                && $request['client_secret'] === 'test-app-secret'
+                && $request['redirect_uri'] === 'https://sosmed.garudaserver.cloud/api/v1/integrations/instagram/callback'
+                && $request['code'] === 'authorization-code';
+        });
 
         $account = ChannelAccount::where('workspace_id', $workspace->id)->where('external_account_id', '17840000000000001')->first();
         $this->assertNotNull($account);
