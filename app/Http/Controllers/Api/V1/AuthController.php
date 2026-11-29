@@ -19,13 +19,14 @@ final class AuthController
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'username' => ['required', 'string', 'alpha_dash', 'min:3', 'max:60', 'unique:users,username'],
             'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
             'workspace_name' => ['required', 'string', 'max:120'],
         ]);
 
         [$user, $workspace] = DB::transaction(function () use ($data): array {
-            $user = User::create(['name' => $data['name'], 'email' => Str::lower($data['email']), 'password' => $data['password']]);
+            $user = User::create(['name' => $data['name'], 'username' => Str::lower($data['username']), 'email' => Str::lower($data['email']), 'password' => $data['password']]);
             $workspace = Workspace::create([
                 'name' => $data['workspace_name'],
                 'slug' => Str::slug($data['workspace_name']).'-'.Str::lower(Str::random(6)),
@@ -43,11 +44,11 @@ final class AuthController
 
     public function login(Request $request): JsonResponse
     {
-        $data = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
-        $user = User::where('email', Str::lower($data['email']))->first();
+        $data = $request->validate(['username' => ['required', 'string'], 'password' => ['required', 'string']]);
+        $user = User::where('username', Str::lower($data['username']))->first();
 
         if (!$user || !Hash::check($data['password'], $user->password)) {
-            throw ValidationException::withMessages(['email' => ['Email atau password tidak sesuai.']]);
+            throw ValidationException::withMessages(['username' => ['Username atau password tidak sesuai.']]);
         }
 
         return response()->json(['data' => ['user' => $user, 'token' => $user->createToken('command-center')->plainTextToken]]);
