@@ -20,7 +20,7 @@ function selectedDates(): { start: Date; end: Date } {
     return { start: new Date(from + 'T00:00:00'), end: new Date(to + 'T23:59:59.999') }
   }
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const days = props.dateRange === 'Hari Ini' ? 1 : props.dateRange === 'Bulan Ini' ? now.getDate() : Number(props.dateRange.match(/\\d+/)?.[0] || 7)
+  const days = props.dateRange === 'Hari Ini' ? 1 : props.dateRange === 'Bulan Ini' ? now.getDate() : Number(props.dateRange.match(/\d+/)?.[0] || 7)
   if (props.dateRange === 'Bulan Ini') start.setDate(1)
   else start.setDate(start.getDate() - (days - 1))
   return { start, end }
