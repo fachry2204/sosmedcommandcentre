@@ -1,6 +1,9 @@
 name: Deploy Sosmed Command Center to Plesk
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
