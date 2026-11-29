@@ -62,10 +62,17 @@ final class InstagramOAuthController
             return redirect()->away($frontend.'/?integration=instagram_invalid_state');
         }
 
+        // The token exchange must use the exact same redirect URI sent in the
+        // authorization dialog. Read it from the same config key used by redirect().
         $appId = (string) config('services.meta.app_id');
         $appSecret = (string) config('services.meta.app_secret');
+        $redirectUri = (string) config('services.meta.redirect_uri');
         $graphVersion = (string) config('services.meta.graph_version', 'v27.0');
-        abort_if($appId === '' || $appSecret === '', 503, 'Konfigurasi Meta App belum lengkap.');
+        abort_if(
+            $appId === '' || $appSecret === '' || $redirectUri === '',
+            503,
+            'Konfigurasi Meta OAuth belum lengkap. Pastikan META_APP_ID, META_APP_SECRET, dan META_REDIRECT_URI terisi.'
+        );
 
         try {
             $tokenResponse = Http::acceptJson()->timeout(25)->get("https://graph.facebook.com/{$graphVersion}/oauth/access_token", [
