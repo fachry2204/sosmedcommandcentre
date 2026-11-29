@@ -46,7 +46,7 @@ Unified workspace for monitoring and responding to social interactions across su
 
 ## Important deployment note
 
-The Vercel project currently deploys the Vue frontend only. The Laravel API must be deployed separately to a PHP 8.3+ host (for example, the existing VPS/Plesk environment) with MySQL and Redis. Do not point the frontend at the API until the API has been deployed, migrated and health-checked.
+Production deployment is handled by GitHub Actions directly to the existing AlmaLinux/Plesk host. The workflow builds the Vue frontend into Laravel's `public/frontend` directory, uploads the application over SSH/rsync, refreshes Laravel dependencies and caches, and verifies the production API health endpoint. No Vercel build or deployment is used.
 
 ## Local development
 
