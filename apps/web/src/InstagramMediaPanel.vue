@@ -11,6 +11,7 @@ const reason = ref('')
 const selected = ref('Semua')
 const page = ref(1)
 const perPage = 12
+let loadSequence = 0
 function selectedDates(): { start: Date; end: Date } {
   const now = new Date()
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
@@ -69,6 +70,7 @@ async function loadVisibleInsights() {
 watch([page, () => paginated.value.map(item => item.id).join(',')], () => { void loadVisibleInsights() })
 async function load() {
   if (!props.workspaceId) { items.value = []; reason.value = 'Pilih workspace untuk melihat konten Instagram.'; return }
+  const sequence = ++loadSequence
   loading.value = true
   error.value = ''
   reason.value = ''
@@ -89,13 +91,15 @@ async function load() {
       pageCount++
       if (oldest && oldest < dateStart()) hasNext = false
     }
+    if (sequence !== loadSequence) return
     items.value = collected.filter(item => !item.timestamp || (new Date(item.timestamp) >= selectedDates().start && new Date(item.timestamp) <= selectedDates().end))
     page.value = 1
     // Visible-page watcher loads Insights after the new result set is rendered.
   } catch (cause) {
+    if (sequence !== loadSequence) return
     error.value = cause instanceof Error ? cause.message : 'Gagal memuat konten Instagram.'
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 watch(() => [props.workspaceId, props.dateRange], () => void load())
