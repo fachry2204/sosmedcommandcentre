@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramAudienceResponse } from './lib/api'
 const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
-const timeframe = ref('this_month')
+const timeframe = computed(() => props.dateRange === 'Hari Ini' || props.dateRange === '7 Hari Terakhir' ? 'this_week' : 'this_month')
 const result = ref<InstagramAudienceResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -33,14 +33,12 @@ async function load() {
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal mengambil demografi Instagram.'; result.value = null }
   finally { loading.value = false }
 }
-watch(() => [props.workspaceId, props.dateRange], () => { const next = props.dateRange === 'Hari Ini' || props.dateRange === '7 Hari Terakhir' ? 'this_week' : 'this_month'; if (timeframe.value === next) void load(); else timeframe.value = next })
-watch(timeframe, () => void load())
-onMounted(() => void load())
+watch(() => [props.workspaceId, props.dateRange], () => void load(), { immediate: true })
 </script>
 
 <template>
 <section class="audience-panel">
-  <header class="audience-head"><div><span>AUDIENCE INSIGHTS · META API</span><h2>Demografi Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Data pengikut akun terhubung</p><p v-else>Usia, gender, kota, dan negara berdasarkan data Meta</p></div><div><select v-model="timeframe"><option value="this_month">Bulan ini</option><option value="this_week">Minggu ini</option></select><button :disabled="loading || !workspaceId" @click="load">{{ loading ? 'Memuat…' : '↻ Refresh' }}</button></div></header>
+  <header class="audience-head"><div><span>AUDIENCE INSIGHTS · META API</span><h2>Demografi Pengikut</h2><p v-if="result?.account">@{{ result.account.username || 'Instagram' }} · Data pengikut akun terhubung</p><p v-else>Usia, gender, kota, dan negara berdasarkan data Meta</p></div><div><button :disabled="loading || !workspaceId" @click="load">{{ loading ? 'Memuat…' : '↻ Refresh' }}</button></div></header>
   <div v-if="loading && !result" class="audience-state">Mengambil data demografi dari Meta…</div>
   <div v-else-if="error" class="audience-state error">{{ error }}</div>
   <div v-else-if="result && !result.available" class="audience-state"><b>Demografi belum tersedia</b><p>{{ status }}</p></div>
@@ -52,5 +50,5 @@ onMounted(() => void load())
 </template>
 
 <style scoped>
-.audience-panel{display:grid;gap:16px;color:#f8f3ef;margin-bottom:20px}.audience-head{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:19px;border:1px solid #493321;border-radius:15px;background:#191512}.audience-head>div:first-child>span{font-size:10px;letter-spacing:1.5px;color:#ff9a35;font-weight:800}.audience-head h2{font-size:19px;margin:6px 0}.audience-head p,.audience-foot{margin:0;color:#a99b8d;font-size:12px}.audience-head>div:last-child{display:flex;gap:8px}.audience-head select,.audience-head button{background:#251c15;border:1px solid #60442b;color:#f8e9da;padding:9px 11px;border-radius:8px;font-size:12px}.audience-head button{background:#ff922b;color:#21150b;font-weight:800}.audience-head button:disabled{opacity:.5}.audience-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.audience-card{border:1px solid #443326;background:#1b1713;border-radius:13px;padding:17px}.audience-card h3{font-size:14px;margin:0 0 16px}.audience-rows{display:grid;gap:13px}.audience-row>div{display:flex;justify-content:space-between;gap:10px;font-size:12px}.audience-row>div span{color:#c5b6a8}.audience-row>div b{color:#fff}.audience-row>i{display:block;height:6px;background:#382a20;border-radius:9px;margin:6px 0 4px;overflow:hidden}.audience-row>i em{display:block;height:100%;background:#ff922b;border-radius:9px}.audience-row small,.empty{font-size:10px;color:#948579}.audience-state{padding:25px;border:1px dashed #61472e;border-radius:13px;background:#1b1713;color:#d9c8b7;text-align:center}.audience-state p{margin:8px 0 0}.audience-state b{color:#ffad5b}.error{color:#ff9b9b}.audience-foot{line-height:1.5}@media(max-width:650px){.audience-head{align-items:flex-start;flex-direction:column}.audience-grid{grid-template-columns:1fr}}
+.audience-panel{display:grid;gap:16px;color:#f8f3ef;margin-bottom:20px}.audience-head{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:19px;border:1px solid #493321;border-radius:15px;background:#191512}.audience-head>div:first-child>span{font-size:10px;letter-spacing:1.5px;color:#ff9a35;font-weight:800}.audience-head h2{font-size:19px;margin:6px 0}.audience-head p,.audience-foot{margin:0;color:#a99b8d;font-size:12px}.audience-head>div:last-child{display:flex;gap:8px}.audience-head button{background:#251c15;border:1px solid #60442b;color:#f8e9da;padding:9px 11px;border-radius:8px;font-size:12px}.audience-head button{background:#ff922b;color:#21150b;font-weight:800}.audience-head button:disabled{opacity:.5}.audience-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.audience-card{border:1px solid #443326;background:#1b1713;border-radius:13px;padding:17px}.audience-card h3{font-size:14px;margin:0 0 16px}.audience-rows{display:grid;gap:13px}.audience-row>div{display:flex;justify-content:space-between;gap:10px;font-size:12px}.audience-row>div span{color:#c5b6a8}.audience-row>div b{color:#fff}.audience-row>i{display:block;height:6px;background:#382a20;border-radius:9px;margin:6px 0 4px;overflow:hidden}.audience-row>i em{display:block;height:100%;background:#ff922b;border-radius:9px}.audience-row small,.empty{font-size:10px;color:#948579}.audience-state{padding:25px;border:1px dashed #61472e;border-radius:13px;background:#1b1713;color:#d9c8b7;text-align:center}.audience-state p{margin:8px 0 0}.audience-state b{color:#ffad5b}.error{color:#ff9b9b}.audience-foot{line-height:1.5}@media(max-width:650px){.audience-head{align-items:flex-start;flex-direction:column}.audience-grid{grid-template-columns:1fr}}
 </style>
