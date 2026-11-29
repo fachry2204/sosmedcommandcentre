@@ -50,7 +50,7 @@ function mediaType(type: string) {
 }
 function dateLabel(value?: string) {
   if (!value) return 'Tanggal tidak tersedia'
-  const date = new Date(value.replace(/([+-]\\d{2})(\\d{2})$/, '$1:$2'))
+  const date = new Date(value.replace(/([+-]\d{2})([\d{2})$/, '$1:$2'))
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 watch([selected, () => props.dateRange], () => { page.value = 1 })
