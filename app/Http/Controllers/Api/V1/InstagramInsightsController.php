@@ -62,7 +62,7 @@ final class InstagramInsightsController
         try {
             $response = Http::acceptJson()
                 ->timeout(20)
-                ->get('https://graph.instagram.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights', $params);
+                ->get('https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights', $params);
 
             if (!$response->successful()) {
                 $errorCode = (int) $response->json('error.code', 0);
