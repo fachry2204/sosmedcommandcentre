@@ -97,27 +97,43 @@ final class InstagramMediaController
             }
             $media = $mediaResponse->json();
 
-            // Request each metric separately. A metric unsupported for one media type
-            // must not cause every other valid metric to disappear.
-            $metrics = [];
+            // Fetch supported metrics in one Graph API call to avoid seven
+            // sequential round trips for every post. If one metric is incompatible
+            // with this media type, fall back to concurrent per-metric requests.
             $metricNames = ['views', 'reach', 'likes', 'comments', 'shares', 'saved', 'total_interactions'];
-            foreach ($metricNames as $metricName) {
-                $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(15)->get($base.'/'.$mediaId.'/insights', [
-                    'metric' => $metricName,
-                ]);
-                if ($response->successful()) {
-                    foreach ($response->json('data', []) as $metric) {
-                        $metrics[] = $metric;
+            $metrics = [];
+            $combinedResponse = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$mediaId.'/insights', [
+                'metric' => implode(',', $metricNames),
+            ]);
+
+            if ($combinedResponse->successful()) {
+                $metrics = collect($combinedResponse->json('data', []))
+                    ->filter(fn ($metric) => is_array($metric) && !empty($metric['name']))
+                    ->values()
+                    ->all();
+            } else {
+                $responses = Http::pool(fn (\\Illuminate\\Http\\Client\\Pool $pool) =>
+                    collect($metricNames)->map(fn (string $metricName) =>
+                        $pool->as($metricName)->acceptJson()->withToken($account->token_ciphertext)->timeout(15)
+                            ->get($base.'/'.$mediaId.'/insights', ['metric' => $metricName])
+                    )->all()
+                );
+
+                foreach ($metricNames as $metricName) {
+                    $response = $responses[$metricName] ?? null;
+                    if ($response && $response->successful()) {
+                        foreach ($response->json('data', []) as $metric) {
+                            if (is_array($metric) && !empty($metric['name'])) $metrics[] = $metric;
+                        }
+                    } elseif ($response) {
+                        Log::debug('Instagram media metric unavailable', [
+                            'channel_account_id' => $account->id,
+                            'media_id' => $mediaId,
+                            'metric' => $metricName,
+                            'http_status' => $response->status(),
+                            'meta_error_code' => (int) $response->json('error.code', 0),
+                        ]);
                     }
-                } else {
-                    $code = (int) $response->json('error.code', 0);
-                    Log::debug('Instagram media metric unavailable', [
-                        'channel_account_id' => $account->id,
-                        'media_id' => $mediaId,
-                        'metric' => $metricName,
-                        'http_status' => $response->status(),
-                        'meta_error_code' => $code,
-                    ]);
                 }
             }
 
