@@ -139,15 +139,19 @@ final class InstagramAudienceController
                 Log::info('Instagram growth metric unavailable', ['channel_account_id' => $account->id, 'http_status' => $response->status(), 'meta_error_code' => (int) $response->json('error.code', 0), 'meta_error_message' => $message]);
                 return response()->json(['data' => ['available' => false, 'reason' => $reason, 'diagnostic' => in_array((int) $response->json('error.code', 0), [10, 200], true) ? 'Facebook Login for Business membutuhkan permission instagram_manage_insights pada token. instagram_business_manage_insights tidak menggantikan scope ini.' : $message, 'account' => ['id' => $account->id, 'username' => $account->username], 'metrics' => []]]);
             }
+            $metrics = $response->json('data', []);
+            $available = is_array($metrics) && count($metrics) > 0;
+
             return response()->json(['data' => [
-                'available' => true,
-                'reason' => null,
+                'available' => $available,
+                'reason' => $available ? null : 'instagram_insights_unavailable',
+                'diagnostic' => $available ? null : 'Meta merespons berhasil tetapi tidak mengembalikan deret follows_and_unfollows untuk rentang ini.',
                 'account' => ['id' => $account->id, 'username' => $account->username],
                 'period' => 'day',
                 'since' => $since->toDateString(),
                 'until' => $until->toDateString(),
                 'range_limited' => $rangeLimited,
-                'metrics' => $response->json('data', []),
+                'metrics' => is_array($metrics) ? $metrics : [],
                 'fetched_at' => now()->toIso8601String(),
             ]]);
         } catch (\Throwable $exception) {
