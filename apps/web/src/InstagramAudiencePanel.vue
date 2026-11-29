@@ -25,6 +25,7 @@ const messages: Record<string,string> = {
  instagram_audience_threshold_not_met: 'Meta tidak menyediakan demografi untuk akun yang belum memenuhi ambang audiens minimum.',
  instagram_insights_unavailable: 'Meta belum menyediakan data demografi untuk akun/periode ini.',
  instagram_audience_data_empty: 'Meta tidak mengirim kategori demografi. Umumnya akun perlu memiliki sedikitnya 100 pengikut agar data demografi tersedia.',
+ instagram_rate_limited: 'Meta membatasi sementara permintaan Insights untuk akun ini. Tunggu beberapa menit lalu segarkan kembali.',
 }
 const status = computed(() => result.value?.reason ? messages[result.value.reason] ?? 'Data demografi belum tersedia.' : '')
 async function load() {
