@@ -11,16 +11,24 @@ const reason = ref('')
 const selected = ref('Semua')
 const page = ref(1)
 const perPage = 12
-function dateStart(): Date {
+function selectedDates(): { start: Date; end: Date } {
   const now = new Date()
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
+  if (props.dateRange.startsWith('custom:')) {
+    const [, from, to] = props.dateRange.split(':')
+    return { start: new Date(from + 'T00:00:00'), end: new Date(to + 'T23:59:59.999') }
+  }
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const days = props.dateRange === 'Hari Ini' ? 1 : props.dateRange === '30 Hari Terakhir' ? 30 : props.dateRange === '90 Hari Terakhir' ? 90 : 7
-  start.setDate(start.getDate() - (days - 1))
-  return start
+  const days = props.dateRange === 'Hari Ini' ? 1 : props.dateRange === 'Bulan Ini' ? now.getDate() : Number(props.dateRange.match(/\\d+/)?.[0] || 7)
+  if (props.dateRange === 'Bulan Ini') start.setDate(1)
+  else start.setDate(start.getDate() - (days - 1))
+  return { start, end }
 }
+function dateStart(): Date { return selectedDates().start }
+
 const filters = ['Semua', 'Reels / Video', 'Foto', 'Carousel']
 const filtered = computed(() => items.value.filter(item => {
-  if (item.timestamp && new Date(item.timestamp) < dateStart()) return false
+  if (item.timestamp && (new Date(item.timestamp) < selectedDates().start || new Date(item.timestamp) > selectedDates().end)) return false
   if (selected.value === 'Reels / Video') return item.media_type === 'VIDEO'
   if (selected.value === 'Foto') return item.media_type === 'IMAGE'
   if (selected.value === 'Carousel') return item.media_type === 'CAROUSEL_ALBUM'
@@ -81,9 +89,9 @@ async function load() {
       pageCount++
       if (oldest && oldest < dateStart()) hasNext = false
     }
-    items.value = collected.filter(item => !item.timestamp || new Date(item.timestamp) >= dateStart())
+    items.value = collected.filter(item => !item.timestamp || (new Date(item.timestamp) >= selectedDates().start && new Date(item.timestamp) <= selectedDates().end))
     page.value = 1
-    await loadVisibleInsights()
+    // Visible-page watcher loads Insights after the new result set is rendered.
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal memuat konten Instagram.'
   } finally {
