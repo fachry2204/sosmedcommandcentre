@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramAudienceResponse } from './lib/api'
-const props = defineProps<{ workspaceId: number | null }>()
+const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
 const timeframe = ref('this_month')
 const result = ref<InstagramAudienceResponse | null>(null)
 const loading = ref(false)
@@ -33,7 +33,7 @@ async function load() {
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal mengambil demografi Instagram.'; result.value = null }
   finally { loading.value = false }
 }
-watch(() => props.workspaceId, () => void load())
+watch(() => [props.workspaceId, props.dateRange], () => { timeframe.value = props.dateRange === 'Hari Ini' || props.dateRange === '7 Hari Terakhir' ? 'this_week' : 'this_month'; void load() })
 watch(timeframe, () => void load())
 onMounted(() => void load())
 </script>
