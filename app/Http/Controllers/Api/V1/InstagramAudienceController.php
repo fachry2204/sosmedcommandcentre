@@ -33,7 +33,7 @@ final class InstagramAudienceController
     private function providerReason($response): string
     {
         $code = (int) $response->json('error.code', 0);
-        return match ($code) { 190, 102 => 'instagram_reauthorization_required', 200 => 'instagram_insights_permission_missing', 3006 => 'instagram_audience_threshold_not_met', 80002 => 'instagram_rate_limited', default => 'instagram_insights_unavailable' };
+        return match ($code) { 190, 102 => 'instagram_reauthorization_required', 10, 200 => 'instagram_insights_permission_missing', 3006 => 'instagram_audience_threshold_not_met', 80002 => 'instagram_rate_limited', default => 'instagram_insights_unavailable' };
     }
 
     public function audience(Request $request): JsonResponse
@@ -67,7 +67,7 @@ final class InstagramAudienceController
                     }
                 } else {
                     $errors[$breakdown] = $this->providerReason($response);
-                    $diagnostics[$breakdown] = (string) ($response->json('error.message') ?? 'Meta menolak permintaan demografi.');
+                    $diagnostics[$breakdown] = in_array((int) $response->json('error.code', 0), [10, 200], true) ? 'Facebook Login for Business membutuhkan permission instagram_manage_insights pada token. instagram_business_manage_insights tidak menggantikan scope ini.' : (string) ($response->json('error.message') ?? 'Meta menolak permintaan demografi.');
                     Log::info('Instagram audience breakdown unavailable', ['channel_account_id' => $account->id, 'breakdown' => $breakdown, 'meta_error_code' => (int) $response->json('error.code', 0)]);
                 }
             } catch (\Throwable $exception) {
@@ -110,7 +110,7 @@ final class InstagramAudienceController
                 $reason = $this->providerReason($response);
                 $message = (string) ($response->json('error.message') ?? 'Meta belum mengembalikan data pertumbuhan.');
                 Log::info('Instagram growth metric unavailable', ['channel_account_id' => $account->id, 'http_status' => $response->status(), 'meta_error_code' => (int) $response->json('error.code', 0), 'meta_error_message' => $message]);
-                return response()->json(['data' => ['available' => false, 'reason' => $reason, 'diagnostic' => $message, 'account' => ['id' => $account->id, 'username' => $account->username], 'metrics' => []]]);
+                return response()->json(['data' => ['available' => false, 'reason' => $reason, 'diagnostic' => in_array((int) $response->json('error.code', 0), [10, 200], true) ? 'Facebook Login for Business membutuhkan permission instagram_manage_insights pada token. instagram_business_manage_insights tidak menggantikan scope ini.' : $message, 'account' => ['id' => $account->id, 'username' => $account->username], 'metrics' => []]]);
             }
             return response()->json(['data' => [
                 'available' => true,
