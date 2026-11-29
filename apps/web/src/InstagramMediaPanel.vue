@@ -12,7 +12,8 @@ const selected = ref('Semua')
 const page = ref(1)
 const perPage = 12
 let loadSequence = 0
-function selectedDates(): { start: Date; end: Date } {
+function selectedDates(): { start: Date; end: Date } | null {
+  if (props.dateRange === 'Tampilkan Semua') return null
   const now = new Date()
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
   if (props.dateRange.startsWith('custom:')) {
@@ -25,11 +26,12 @@ function selectedDates(): { start: Date; end: Date } {
   else start.setDate(start.getDate() - (days - 1))
   return { start, end }
 }
-function dateStart(): Date { return selectedDates().start }
+function dateStart(): Date | null { return selectedDates()?.start ?? null }
 
 const filters = ['Semua', 'Reels / Video', 'Foto', 'Carousel']
 const filtered = computed(() => items.value.filter(item => {
-  if (item.timestamp && (new Date(item.timestamp) < selectedDates().start || new Date(item.timestamp) > selectedDates().end)) return false
+  const dates = selectedDates()
+  if (dates && item.timestamp && (new Date(item.timestamp) < dates.start || new Date(item.timestamp) > dates.end)) return false
   if (selected.value === 'Reels / Video') return item.media_type === 'VIDEO'
   if (selected.value === 'Foto') return item.media_type === 'IMAGE'
   if (selected.value === 'Carousel') return item.media_type === 'CAROUSEL_ALBUM'
@@ -89,10 +91,12 @@ async function load() {
       hasNext = Boolean(result.data.paging?.next && result.data.paging?.after)
       after = result.data.paging?.after ?? undefined
       pageCount++
-      if (oldest && oldest < dateStart()) hasNext = false
+      const startDate = dateStart()
+      if (startDate && oldest && oldest < startDate) hasNext = false
     }
     if (sequence !== loadSequence) return
-    items.value = collected.filter(item => !item.timestamp || (new Date(item.timestamp) >= selectedDates().start && new Date(item.timestamp) <= selectedDates().end))
+    const dates = selectedDates()
+    items.value = dates ? collected.filter(item => !item.timestamp || (new Date(item.timestamp) >= dates.start && new Date(item.timestamp) <= dates.end)) : collected
     page.value = 1
     // Visible-page watcher loads Insights after the new result set is rendered.
   } catch (cause) {
@@ -109,7 +113,7 @@ onMounted(() => void load())
 <template>
   <section class="media-performance">
     <header class="media-head">
-      <div><span class="media-eyebrow">INSTAGRAM · DATA LIVE</span><h2>Performa Konten</h2><p>Postingan Instagram sesuai periode {{ props.dateRange }} · 12 konten per halaman.</p></div>
+      <div><span class="media-eyebrow">INSTAGRAM · DATA LIVE</span><h2>Performa Konten</h2><p>{{ props.dateRange === 'Tampilkan Semua' ? 'Seluruh postingan Instagram tanpa batas tanggal' : 'Postingan Instagram sesuai periode ' + props.dateRange }} · 12 konten per halaman.</p></div>
       <button class="media-refresh" :disabled="loading" @click="load">{{ loading ? 'Memuat…' : '↻ Refresh' }}</button>
     </header>
     <div class="media-filters"><button v-for="filter in filters" :key="filter" :class="{ active: selected === filter }" @click="selected = filter">{{ filter }}</button></div>
