@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramInsightResponse } from './lib/api'
 
-const props = defineProps<{ workspaceId: number | null }>()
+const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
 const period = ref('day')
 const result = ref<InstagramInsightResponse | null>(null)
 const loading = ref(false)
@@ -43,7 +43,14 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: period.value })
+    const range = props.dateRange ?? '7 Hari Terakhir'
+    const today = new Date()
+    const toIso = (date: Date) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-')
+    let since: string | undefined
+    let until: string | undefined
+    if (range.startsWith('custom:')) { const parts = range.split(':'); since = parts[1]; until = parts[2] }
+    else { const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()); const days = range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? today.getDate() : Number(range.match(/\\d+/)?.[0] || 7); if (range === 'Bulan Ini') start.setDate(1); else start.setDate(start.getDate() - days + 1); since = toIso(start); until = toIso(today) }
+    const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: period.value, since, until })
     result.value = response.data
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal mengambil Instagram Insights.'
@@ -52,7 +59,7 @@ async function load() {
     loading.value = false
   }
 }
-watch(() => props.workspaceId, () => void load(), { immediate: true })
+watch(() => [props.workspaceId, props.dateRange], () => void load(), { immediate: true })
 watch(period, () => void load())
 </script>
 
