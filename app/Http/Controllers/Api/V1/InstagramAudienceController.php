@@ -97,7 +97,7 @@ final class InstagramAudienceController
 
         $period = $request->query('period', 'day');
         $range = $request->validate(['since' => ['nullable', 'date'], 'until' => ['nullable', 'date', 'after_or_equal:since']]);
-        abort_unless(in_array($period, ['day', 'week', 'days_28'], true), 422, 'Periode pertumbuhan tidak valid.');
+        abort_unless(in_array($period, ['day', 'week', 'days_28', 'total_over_range'], true), 422, 'Periode pertumbuhan tidak valid.');
         try {
             $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($this->base($account), [
                 'metric' => 'follows_and_unfollows',
