@@ -60,8 +60,8 @@ export const commandCenterApi = {
     setApiToken(result.data.token)
     return result.data
   },
-  login: async (email: string, password: string) => {
-    const result = await request<ApiEnvelope<{ token: string; user: unknown }>>('/auth/login', { method: 'POST', body: json({ email, password }) })
+  login: async (username: string, password: string) => {
+    const result = await request<ApiEnvelope<{ token: string; user: unknown }>>('/auth/login', { method: 'POST', body: json({ username, password }) })
     setApiToken(result.data.token)
     return result.data
   },
