@@ -81,6 +81,7 @@ watch(() => [props.workspaceId, props.dateRange], () => void load(), { immediate
     <div v-else-if="result && !result.available" class="insights-state">
       <strong>Insights belum tersedia</strong>
       <p>{{ statusMessage }}</p>
+      <small v-if="result.diagnostic" class="insights-diagnostic">Detail Meta: {{ result.diagnostic }}</small>
     </div>
     <div v-else-if="cards.length" class="insights-grid">
       <article v-for="card in cards" :key="card.key" class="insights-card">
@@ -112,6 +113,6 @@ watch(() => [props.workspaceId, props.dateRange], () => void load(), { immediate
 .insights-state{padding:24px;border:1px dashed #61472e;border-radius:14px;background:#1b1713;color:#d9c8b7;font-size:13px}
 .insights-state strong{color:#ffad5b}
 .insights-state p{margin:7px 0 0;color:#b6a493}
-.insights-error{color:#ff9b9b}
+.insights-error{color:#ff9b9b}.insights-diagnostic{display:block;margin-top:9px;color:#d0a985;overflow-wrap:anywhere}
 @media(max-width:760px){.insights-toolbar{align-items:flex-start;flex-direction:column}.insights-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.insights-card strong{font-size:20px}}
 </style>
