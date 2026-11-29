@@ -71,7 +71,7 @@ export const commandCenterApi = {
   me: () => request<ApiEnvelope<{ user: unknown; workspaces: Workspace[] }>>('/auth/me'),
   workspaces: () => request<ApiEnvelope<Workspace[]>>('/workspaces'),
   createWorkspace: (name: string) => request<ApiEnvelope<Workspace>>('/workspaces', { method: 'POST', body: json({ name }) }),
-  instagramMedia: (workspaceId: number, limit = 20) => request<ApiEnvelope<{ available: boolean; reason: string | null; items: InstagramMedia[]; paging?: { next: boolean; after: string | null } }>>(`/instagram/media?workspace_id=${workspaceId}&limit=${limit}`),
+  instagramMedia: (workspaceId: number, limit = 20, after?: string) => request<ApiEnvelope<{ available: boolean; reason: string | null; items: InstagramMedia[]; paging?: { next: boolean; after: string | null } }>>(`/instagram/media?workspace_id=${workspaceId}&limit=${limit}${after ? `&after=${encodeURIComponent(after)}` : ''}`),
   instagramMediaInsights: (workspaceId: number, mediaId: string) => request<ApiEnvelope<InstagramMediaInsights>>(`/instagram/media/${encodeURIComponent(mediaId)}/insights?workspace_id=${workspaceId}`),
   instagramAudience: (workspaceId: number, timeframe = 'this_month') => request<ApiEnvelope<InstagramAudienceResponse>>(`/instagram/audience?workspace_id=${workspaceId}&timeframe=${timeframe}`),
   instagramGrowth: (workspaceId: number, period = 'day') => request<ApiEnvelope<InstagramGrowthResponse>>(`/instagram/growth?workspace_id=${workspaceId}&period=${period}`),
