@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { Instagram, RefreshCw, Unplug } from 'lucide-vue-next'
 import { commandCenterApi, type ChannelAccount } from './lib/api'
 const props=defineProps<{workspaceId:number|null}>()
@@ -22,7 +22,7 @@ async function disconnect(row:ChannelAccount){
   window.dispatchEvent(new CustomEvent('app-notification',{detail:{type:'error',message:error.value}}))
  }finally{busy.value=false}
 }
-watch(()=>props.workspaceId,()=>void load());onMounted(()=>void load())
+watch(()=>props.workspaceId,()=>void load());onMounted(()=>{void load();window.addEventListener('dashboard-refresh',load)});onUnmounted(()=>window.removeEventListener('dashboard-refresh',load))
 </script>
 <template>
 <section v-if="workspaceId" class="channel-accounts">
