@@ -36,6 +36,7 @@ final class InstagramOAuthController
             'config_id' => $configId,
             'redirect_uri' => $redirectUri,
             'response_type' => 'code',
+            'override_default_response_type' => 'true',
             'display' => 'popup',
             'prompt' => 'login',
             'state' => $state,
