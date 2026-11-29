@@ -21,7 +21,7 @@ const messages: Record<string,string> = {
  instagram_account_not_connected: 'Hubungkan akun Instagram profesional untuk membaca demografi.',
  instagram_account_disconnected: 'Akun Instagram terputus. Hubungkan ulang untuk melanjutkan.',
  instagram_reauthorization_required: 'Sesi Instagram perlu diotorisasi ulang.',
- instagram_insights_permission_missing: 'Izin instagram_business_manage_insights belum tersedia pada token.',
+ instagram_insights_permission_missing: 'Meta menolak akses demografi (kode #10). Periksa izin instagram_business_manage_insights pada Meta App dan akses akun, lalu otorisasi ulang setelah izin tersedia.',
  instagram_audience_threshold_not_met: 'Meta tidak menyediakan demografi untuk akun yang belum memenuhi ambang audiens minimum.',
  instagram_insights_unavailable: 'Meta belum menyediakan data demografi untuk akun/periode ini.',
  instagram_audience_data_empty: 'Meta tidak mengirim kategori demografi. Umumnya akun perlu memiliki sedikitnya 100 pengikut agar data demografi tersedia.',
