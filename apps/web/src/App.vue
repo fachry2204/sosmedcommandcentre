@@ -26,10 +26,15 @@ async function handleAuthenticated(){
 const activePlatform=ref('instagram')
 const selectedWorkspaceId=ref<number|null>(null)
 const connectedInstagramProfile=ref<any>(null)
+const profileLoading=ref(false)
+const profileLoadError=ref('')
 async function loadConnectedInstagramProfile(){
  const workspaceId=selectedWorkspaceId.value
- if(!workspaceId){connectedInstagramProfile.value=null;return}
- try{const result=await commandCenterApi.channels(workspaceId);if(selectedWorkspaceId.value!==workspaceId)return;connectedInstagramProfile.value=result.data.find(item=>item.provider==='instagram'&&item.status==='connected')??null}catch{connectedInstagramProfile.value=null}
+ if(!workspaceId){connectedInstagramProfile.value=null;profileLoading.value=false;profileLoadError.value='';return}
+ profileLoading.value=true;profileLoadError.value=''
+ try{const result=await commandCenterApi.channels(workspaceId);if(selectedWorkspaceId.value!==workspaceId)return;connectedInstagramProfile.value=result.data.find(item=>item.provider==='instagram'&&item.status==='connected')??null}
+ catch(cause){if(selectedWorkspaceId.value===workspaceId){connectedInstagramProfile.value=null;profileLoadError.value=cause instanceof Error?cause.message:'Gagal memeriksa koneksi Instagram.'}}
+ finally{if(selectedWorkspaceId.value===workspaceId)profileLoading.value=false}
 }
 watch(selectedWorkspaceId,()=>void loadConnectedInstagramProfile(),{immediate:true})
 const platforms=[{id:'instagram',label:'Instagram',icon:Instagram,disabled:false},{id:'tiktok',label:'TikTok',icon:Music2,disabled:true},{id:'facebook',label:'Facebook',icon:Facebook,disabled:true},{id:'youtube',label:'YouTube',icon:Youtube,disabled:true}]
@@ -114,10 +119,17 @@ onUnmounted(()=>{
 <header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><InstagramConnect ref="instagramConnectRef" :show-trigger="false" @workspace-change="selectedWorkspaceId=$event" @logged-out="authenticated=false"/><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><button class="top-connect-instagram" @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{rangeLabel}}</b><small>{{rangeDateLabel}}</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in rangeOptions" :key="r" @click="chooseRange(r)">{{r}}</button><button @click="showCustomRange=!showCustomRange">Rentang Kustom…</button><div v-if="showCustomRange" class="range-custom"><label>Dari<input type="date" v-model="customFrom"/></label><label>Sampai<input type="date" v-model="customTo"/></label><button :disabled="!customFrom||!customTo||customFrom>customTo" @click="applyCustomRange">Terapkan</button></div></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><div class="notification-wrap"><button class="top-icon" @click="showNotifications=!showNotifications"><Bell :size="20"/><i></i></button><div v-if="showNotifications" class="notification-pop"><b>Notifikasi</b><p>Ada komentar dan DM yang perlu dibalas.</p></div></div><div class="top-avatar" :title="connectedInstagramProfile ? connectedInstagramProfile.username : 'Instagram belum terhubung'"><img v-if="connectedInstagramProfile?.metadata?.profile_picture_url" :src="connectedInstagramProfile.metadata.profile_picture_url" :alt="connectedInstagramProfile.username || 'Foto profil Instagram'" referrerpolicy="no-referrer"/><Instagram v-else :size="19"/></div></header>
 <div v-if="activeNav==='Dashboard'" class="ig-content">
 <section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / INSTAGRAM</div><h1>Dashboard Command Center</h1><p>Ringkasan akun dan aktivitas Instagram yang benar-benar terhubung ke workspace ini.</p></div></section>
+<section v-if="profileLoading" class="dashboard-connection-state"><div class="connection-icon"><RefreshCw :size="25"/></div><div><h2>Memeriksa koneksi Instagram…</h2><p>Dashboard sedang memeriksa akun yang terhubung ke workspace ini.</p></div></section>
+<section v-else-if="!connectedInstagramProfile" class="dashboard-connection-state disconnected">
+<div class="connection-icon"><Instagram :size="28"/></div>
+<div class="connection-copy"><span class="connection-eyebrow">INSTAGRAM BELUM TERHUBUNG</span><h2>Hubungkan akun Instagram untuk melihat dashboard</h2><p v-if="profileLoadError">{{profileLoadError}}</p><p v-else-if="selectedWorkspaceId">Workspace ini belum memiliki akun Instagram yang terhubung. Data analitik, audiens, pertumbuhan, dan konten akan muncul setelah akun berhasil diotorisasi.</p><p v-else>Belum ada workspace yang dipilih. Pilih atau buat workspace, lalu hubungkan akun Instagram Professional (Business atau Creator).</p><button @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button></div>
+</section>
+<template v-else>
 <InstagramInsightsPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramAudiencePanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramGrowthPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramMediaPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
+</template>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center</span><span><i></i> Data live hanya tersedia setelah akun diotorisasi Meta</span><nav class="ig-footer-links" aria-label="Tautan legal"><a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a><a href="/terms" target="_blank" rel="noopener noreferrer">Ketentuan Layanan</a></nav></footer>
 </div>
 <SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="selectedWorkspaceId=$event"/>
