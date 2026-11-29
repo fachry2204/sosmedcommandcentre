@@ -100,10 +100,12 @@ onMounted(()=>{
  syncHash()
  window.addEventListener('hashchange',syncHash)
  window.addEventListener('dashboard-refresh',refreshInboxBadge)
+ window.addEventListener('dashboard-refresh',loadConnectedInstagramProfile)
 })
 onUnmounted(()=>{
  window.removeEventListener('hashchange',syncHash)
  window.removeEventListener('dashboard-refresh',refreshInboxBadge)
+ window.removeEventListener('dashboard-refresh',loadConnectedInstagramProfile)
 })
 </script>
 <template>
