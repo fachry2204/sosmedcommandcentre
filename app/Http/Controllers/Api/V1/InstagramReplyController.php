@@ -32,7 +32,7 @@ final class InstagramReplyController
 
         if ($item->type === 'comment') {
             abort_if(!empty($item->context['parent_id']), 422, 'Balasan komentar bertingkat belum didukung; pilih komentar utama.');
-            $response = Http::asForm()->post("https://graph.instagram.com/{$version}/{$item->provider_item_id}/replies", [
+            $response = Http::asForm()->post("https://graph.facebook.com/{$version}/{$item->provider_item_id}/replies", [
                 'message' => $data['message'],
                 'access_token' => $token,
             ]);
@@ -40,7 +40,7 @@ final class InstagramReplyController
             abort_if(blank($item->sender_id), 422, 'ID penerima pesan tidak tersedia.');
             abort_if(!$item->occurred_at || $item->occurred_at->lessThan(now()->subHours(24)), 422, 'Jendela balasan standar 24 jam telah berakhir.');
 
-            $response = Http::withToken($token)->post("https://graph.instagram.com/{$version}/{$account->external_account_id}/messages", [
+            $response = Http::withToken($token)->post("https://graph.facebook.com/{$version}/{$account->external_account_id}/messages", [
                 'recipient' => ['id' => $item->sender_id],
                 'message' => ['text' => $data['message']],
             ]);
