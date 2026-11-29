@@ -66,18 +66,23 @@ final class InstagramInsightsController
 
             if (!$response->successful()) {
                 $errorCode = (int) $response->json('error.code', 0);
+                $errorMessage = (string) $response->json('error.message', 'Meta menolak permintaan Insights.');
+                $errorSubcode = $response->json('error.error_subcode');
                 Log::warning('Instagram insights request failed', [
                     'channel_account_id' => $account->id,
                     'http_status' => $response->status(),
                     'meta_error_code' => $errorCode,
+                    'meta_error_subcode' => $errorSubcode,
+                    'meta_error_message' => $errorMessage,
                 ]);
 
                 return response()->json([
                     'data' => [
                         'available' => false,
-                        'reason' => in_array($errorCode, [190, 102], true) ? 'instagram_reauthorization_required' : ($errorCode === 200 ? 'instagram_insights_permission_missing' : 'instagram_insights_unavailable'),
+                        'reason' => in_array($errorCode, [190, 102], true) ? 'instagram_reauthorization_required' : (in_array($errorCode, [10, 200], true) ? 'instagram_insights_permission_missing' : 'instagram_insights_unavailable'),
                         'account' => ['id' => $account->id, 'username' => $account->username],
                         'metrics' => [],
+                        'diagnostic' => sprintf('Meta (#%d%s): %s', $errorCode, $errorSubcode ? '/'.$errorSubcode : '', $errorMessage),
                     ],
                 ], $response->status() >= 500 ? 502 : 200);
             }
