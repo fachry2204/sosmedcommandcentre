@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { Instagram, X } from 'lucide-vue-next'
 import { commandCenterApi, getApiToken, type Workspace } from './lib/api'
 
+const props = defineProps<{ showTrigger?: boolean }>()
 const emit = defineEmits<{ (event: 'workspace-change', id: number | null): void; (event: 'logged-out'): void }>()
 const open = ref(false)
 const mode = ref<'login' | 'register'>('login')
@@ -132,6 +133,9 @@ watch(workspaceId, async (id) => {
   }
 })
 
+function openDialog(): void { open.value = true }
+defineExpose({ openDialog })
+
 onMounted(() => {
   void refresh()
   const result = new URLSearchParams(window.location.search).get('integration')
@@ -145,7 +149,7 @@ onMounted(() => {
 
 <template>
   <div class="instagram-connect">
-    <button class="connect-trigger" @click="open = true"><Instagram :size="17"/> Hubungkan Instagram</button>
+    <button v-if="props.showTrigger !== false" class="connect-trigger" @click="openDialog"><Instagram :size="17"/> Hubungkan Instagram</button>
     <div v-if="open" class="connect-overlay" @click.self="open = false">
       <section class="connect-dialog">
         <button class="connect-close" aria-label="Tutup" @click="open = false"><X/></button>
