@@ -25,15 +25,15 @@ final class InstagramAudienceController
         return 'https://graph.instagram.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights';
     }
 
-    private function unavailable(string $reason, ?ChannelAccount $account = null, int $status = 200): JsonResponse
+    private function unavailable(string $reason, ?ChannelAccount $account = null, int $status = 200, ?string $diagnostic = null): JsonResponse
     {
-        return response()->json(['data' => ['available' => false, 'reason' => $reason, 'account' => $account ? ['id' => $account->id, 'username' => $account->username] : null]], $status);
+        return response()->json(['data' => ['available' => false, 'reason' => $reason, 'diagnostic' => $diagnostic, 'account' => $account ? ['id' => $account->id, 'username' => $account->username] : null]], $status);
     }
 
     private function providerReason($response): string
     {
         $code = (int) $response->json('error.code', 0);
-        return in_array($code, [190, 102], true) ? 'instagram_reauthorization_required' : ($code === 200 ? 'instagram_insights_permission_missing' : ($code === 3006 ? 'instagram_audience_threshold_not_met' : 'instagram_insights_unavailable'));
+        return in_array($code, [190, 102], true) ? 'instagram_reauthorization_required' : (in_array($code, [10, 200], true) ? 'instagram_insights_permission_missing' : ($code === 3006 ? 'instagram_audience_threshold_not_met' : 'instagram_insights_unavailable'));
     }
 
     public function audience(Request $request): JsonResponse
@@ -59,7 +59,9 @@ final class InstagramAudienceController
                 if ($response->successful()) {
                     $demographics[$breakdown] = $response->json('data.0.total_value.breakdowns.0.results', []);
                 } else {
-                    $errors[$breakdown] = $this->providerReason($response);
+                    $metaCode = (int) $response->json('error.code', 0);
+                    $metaMessage = (string) $response->json('error.message', 'Meta menolak permintaan demografi.');
+                    $errors[$breakdown] = sprintf('Meta (#%d): %s', $metaCode, $metaMessage);
                     Log::info('Instagram audience breakdown unavailable', ['channel_account_id' => $account->id, 'breakdown' => $breakdown, 'meta_error_code' => (int) $response->json('error.code', 0)]);
                 }
             } catch (\Throwable $exception) {
@@ -76,6 +78,7 @@ final class InstagramAudienceController
             'timeframe' => $timeframe,
             'demographics' => $demographics,
             'unavailable_breakdowns' => $errors,
+            'diagnostics' => $errors,
             'fetched_at' => now()->toIso8601String(),
         ]]);
     }
@@ -93,7 +96,11 @@ final class InstagramAudienceController
                 'metric' => 'follows_and_unfollows',
                 'period' => $period,
             ]);
-            if (!$response->successful()) return $this->unavailable($this->providerReason($response), $account);
+            if (!$response->successful()) {
+                $code = (int) $response->json('error.code', 0);
+                $message = (string) $response->json('error.message', 'Meta menolak permintaan pertumbuhan.');
+                return $this->unavailable($this->providerReason($response), $account, 200, sprintf('Meta (#%d): %s', $code, $message));
+            }
             return response()->json(['data' => [
                 'available' => true,
                 'reason' => null,
