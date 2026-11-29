@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramGrowthResponse } from './lib/api'
 const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
-const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return days <= 1 ? 'day' : days <= 7 ? 'week' : 'days_28' })
+const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return range === 'Tampilkan Semua' ? 'days_28' : days <= 1 ? 'day' : days <= 7 ? 'week' : 'days_28' })
 const result = ref<InstagramGrowthResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -34,8 +34,9 @@ async function load(){
   const range=props.dateRange??'7 Hari Terakhir'
   const today=new Date()
   const toIso=(date:Date)=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
-  let since:string,until:string
-  if(range.startsWith('custom:')){const parts=range.split(':');since=parts[1];until=parts[2]}
+  let since:string|undefined,until:string|undefined
+  if(range==='Tampilkan Semua'){since=undefined;until=undefined}
+  else if(range.startsWith('custom:')){const parts=range.split(':');since=parts[1];until=parts[2]}
   else{const start=new Date(today.getFullYear(),today.getMonth(),today.getDate());const days=range==='Hari Ini'?1:range==='Bulan Ini'?today.getDate():Number(range.match(/\d+/)?.[0]||7);if(range==='Bulan Ini')start.setDate(1);else start.setDate(start.getDate()-days+1);since=toIso(start);until=toIso(today)}
   result.value=(await commandCenterApi.instagramGrowth(props.workspaceId,period.value,since,until)).data
  }catch(cause){error.value=cause instanceof Error?cause.message:'Gagal mengambil data pertumbuhan.';result.value=null}
