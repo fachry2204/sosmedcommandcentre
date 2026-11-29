@@ -82,7 +82,7 @@ final class InstagramInsightsController
         $firstFailure = collect($failures)->first();
         $reason = $available ? null : (
             in_array($firstFailure['code'] ?? 0, [190, 102], true) ? 'instagram_reauthorization_required' :
-            (($firstFailure['code'] ?? 0) === 200 ? 'instagram_insights_permission_missing' : 'instagram_insights_unavailable')
+            (($firstFailure['code'] ?? 0) === 200 ? 'instagram_insights_permission_missing' : ((int) ($firstFailure['code'] ?? 0) === 3006 ? 'instagram_audience_threshold_not_met' : 'instagram_insights_unavailable'))
         );
 
         return response()->json(['data' => [
