@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramInsightResponse } from './lib/api'
 
 const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
-const period = ref('day')
+const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return days <= 1 ? 'day' : days <= 7 ? 'week' : days <= 28 ? 'days_28' : 'month' })
 const result = ref<InstagramInsightResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -60,7 +60,6 @@ async function load() {
   }
 }
 watch(() => [props.workspaceId, props.dateRange], () => void load(), { immediate: true })
-watch(period, () => void load())
 </script>
 
 <template>
@@ -73,12 +72,6 @@ watch(period, () => void load())
         <p v-else>Data hanya ditampilkan jika akun dan izin Insights tersedia</p>
       </div>
       <div class="insights-actions">
-        <select v-model="period" aria-label="Periode Insights">
-          <option value="day">Hari ini</option>
-          <option value="week">7 hari</option>
-          <option value="days_28">28 hari</option>
-          <option value="month">Bulan</option>
-        </select>
         <button type="button" :disabled="loading || !workspaceId" @click="load">{{ loading ? 'Memuat…' : 'Segarkan' }}</button>
       </div>
     </div>
@@ -107,7 +100,7 @@ watch(period, () => void load())
 .insights-toolbar h2{margin:6px 0;font-size:18px;color:#fff}
 .insights-toolbar p,.insights-footnote{margin:0;color:#a99b8d;font-size:12px}
 .insights-actions{display:flex;gap:8px}
-.insights-actions select,.insights-actions button{border:1px solid #60442b;border-radius:9px;background:#211a14;color:#f7e9da;padding:9px 12px;font-size:12px}
+.insights-actions button{border:1px solid #60442b;border-radius:9px;background:#211a14;color:#f7e9da;padding:9px 12px;font-size:12px}
 .insights-actions button{background:#ff922b;color:#21150b;font-weight:800;border-color:#ff922b}
 .insights-actions button:disabled{opacity:.55}
 .insights-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
