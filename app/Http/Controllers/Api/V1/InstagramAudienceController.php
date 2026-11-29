@@ -47,6 +47,7 @@ final class InstagramAudienceController
 
         $demographics = [];
         $errors = [];
+        $diagnostics = [];
         foreach (['age', 'gender', 'city', 'country'] as $breakdown) {
             try {
                 $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($this->base($account), [
@@ -57,9 +58,16 @@ final class InstagramAudienceController
                     'metric_type' => 'total_value',
                 ]);
                 if ($response->successful()) {
-                    $demographics[$breakdown] = $response->json('data.0.total_value.breakdowns.0.results', []);
+                    $rows = $response->json('data.0.total_value.breakdowns.0.results', []);
+                    if (is_array($rows) && count($rows) > 0) {
+                        $demographics[$breakdown] = $rows;
+                    } else {
+                        $errors[$breakdown] = 'instagram_audience_data_empty';
+                        $diagnostics[$breakdown] = 'Meta merespons berhasil tetapi tidak mengirim kategori demografi. Akun mungkin belum memenuhi ambang minimal 100 pengikut atau data belum tersedia.';
+                    }
                 } else {
                     $errors[$breakdown] = $this->providerReason($response);
+                    $diagnostics[$breakdown] = (string) ($response->json('error.message') ?? 'Meta menolak permintaan demografi.');
                     Log::info('Instagram audience breakdown unavailable', ['channel_account_id' => $account->id, 'breakdown' => $breakdown, 'meta_error_code' => (int) $response->json('error.code', 0)]);
                 }
             } catch (\Throwable $exception) {
@@ -76,6 +84,7 @@ final class InstagramAudienceController
             'timeframe' => $timeframe,
             'demographics' => $demographics,
             'unavailable_breakdowns' => $errors,
+            'diagnostics' => $diagnostics,
             'fetched_at' => now()->toIso8601String(),
         ]]);
     }
