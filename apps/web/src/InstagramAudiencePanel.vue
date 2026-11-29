@@ -33,7 +33,7 @@ async function load() {
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal mengambil demografi Instagram.'; result.value = null }
   finally { loading.value = false }
 }
-watch(() => [props.workspaceId, props.dateRange], () => { timeframe.value = props.dateRange === 'Hari Ini' || props.dateRange === '7 Hari Terakhir' ? 'this_week' : 'this_month'; void load() })
+watch(() => [props.workspaceId, props.dateRange], () => { const next = props.dateRange === 'Hari Ini' || props.dateRange === '7 Hari Terakhir' ? 'this_week' : 'this_month'; if (timeframe.value === next) void load(); else timeframe.value = next })
 watch(timeframe, () => void load())
 onMounted(() => void load())
 </script>
