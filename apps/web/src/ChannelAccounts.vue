@@ -3,9 +3,25 @@ import { onMounted, ref, watch } from 'vue'
 import { Instagram, RefreshCw, Unplug } from 'lucide-vue-next'
 import { commandCenterApi, type ChannelAccount } from './lib/api'
 const props=defineProps<{workspaceId:number|null}>()
+const emit=defineEmits<{(event:'disconnected'):void}>()
 const rows=ref<ChannelAccount[]>([]),busy=ref(false),error=ref('')
-async function load(){if(!props.workspaceId){rows.value=[];return}busy.value=true;error.value='';try{rows.value=(await commandCenterApi.channels(props.workspaceId)).data.filter(x=>x.provider==='instagram')}catch(e){error.value=e instanceof Error?e.message:'Gagal memuat akun'}finally{busy.value=false}}
-async function disconnect(row:ChannelAccount){if(!confirm('Putuskan koneksi @'+(row.username||row.display_name||'Instagram')+'?'))return;busy.value=true;try{await commandCenterApi.disconnectChannel(row.id);await load()}catch(e){error.value=e instanceof Error?e.message:'Gagal memutuskan koneksi'}finally{busy.value=false}}
+async function load(){if(!props.workspaceId){rows.value=[];return}busy.value=true;error.value='';try{rows.value=(await commandCenterApi.channels(props.workspaceId)).data.filter(x=>x.provider==='instagram'&&x.status==='connected')}catch(e){error.value=e instanceof Error?e.message:'Gagal memuat akun'}finally{busy.value=false}}
+async function disconnect(row:ChannelAccount){
+ const username=row.username||row.display_name||'Instagram'
+ if(!confirm('Putuskan koneksi @'+username+'?'))return
+ busy.value=true;error.value=''
+ try{
+  const result=await commandCenterApi.disconnectChannel(row.id) as {disconnected?:boolean}
+  if(!result?.disconnected)throw new Error('Server belum mengonfirmasi pemutusan koneksi.')
+  rows.value=rows.value.filter(item=>item.id!==row.id)
+  emit('disconnected')
+  window.dispatchEvent(new CustomEvent('app-notification',{detail:{type:'success',message:'Koneksi Instagram @'+username+' berhasil diputuskan.'}}))
+  await load()
+ }catch(e){
+  error.value=e instanceof Error?e.message:'Gagal memutuskan koneksi'
+  window.dispatchEvent(new CustomEvent('app-notification',{detail:{type:'error',message:error.value}}))
+ }finally{busy.value=false}
+}
 watch(()=>props.workspaceId,()=>void load());onMounted(()=>void load())
 </script>
 <template>
