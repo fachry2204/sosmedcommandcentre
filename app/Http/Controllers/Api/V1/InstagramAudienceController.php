@@ -22,7 +22,7 @@ final class InstagramAudienceController
 
     private function base(ChannelAccount $account): string
     {
-        return 'https://graph.instagram.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights';
+        return 'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0').'/'.$account->external_account_id.'/insights';
     }
 
     private function unavailable(string $reason, ?ChannelAccount $account = null, int $status = 200): JsonResponse
