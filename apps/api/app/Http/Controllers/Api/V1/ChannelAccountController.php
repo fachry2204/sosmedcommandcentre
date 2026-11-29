@@ -29,7 +29,13 @@ final class ChannelAccountController
     public function disconnect(Request $request, ChannelAccount $account): JsonResponse
     {
         $this->access($request, (int) $account->workspace_id);
-        $account->forceFill(['status' => 'disconnected', 'token_ciphertext' => null])->save();
+        // The encrypted token column is NOT NULL. Store an encrypted empty string
+        // so the token is unusable/cleared without violating the database constraint.
+        $account->forceFill([
+            'status' => 'disconnected',
+            'token_ciphertext' => '',
+            'token_expires_at' => null,
+        ])->save();
 
         return response()->json(['disconnected' => true]);
     }
