@@ -99,14 +99,22 @@ async function connect(): Promise<void> {
 async function disconnect(): Promise<void> {
   if (!workspaceId.value) return
   busy.value = true
+  error.value = ''
+  notice.value = ''
   try {
     const channels = await commandCenterApi.channels(workspaceId.value)
     const account = channels.data.find((channel) => channel.provider === 'instagram' && channel.status === 'connected')
-    if (account) await commandCenterApi.disconnectChannel(account.id)
+    if (account) {
+      const result = await commandCenterApi.disconnectChannel(account.id) as { disconnected?: boolean }
+      if (!result?.disconnected) throw new Error('Server belum mengonfirmasi pemutusan koneksi.')
+    }
     connected.value = false
-    notice.value = 'Koneksi Instagram diputuskan.'
+    notice.value = 'Koneksi Instagram berhasil diputuskan.'
+    window.dispatchEvent(new CustomEvent('app-notification', { detail: { type: 'success', message: 'Koneksi Instagram berhasil diputuskan.' } }))
+    window.dispatchEvent(new CustomEvent('dashboard-refresh'))
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal memutuskan koneksi.'
+    window.dispatchEvent(new CustomEvent('app-notification', { detail: { type: 'error', message: error.value } }))
   } finally {
     busy.value = false
   }
