@@ -86,6 +86,7 @@ final class ApiV1Test extends TestCase
         $this->assertStringContainsString('client_id=123456789', $url);
         $this->assertStringContainsString('config_id=987654321', $url);
         $this->assertStringContainsString('response_type=code', $url);
+        $this->assertStringContainsString('override_default_response_type=true', $url);
         $this->assertStringContainsString('redirect_uri=', $url);
     }
 
