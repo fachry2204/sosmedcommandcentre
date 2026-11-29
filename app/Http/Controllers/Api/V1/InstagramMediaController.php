@@ -49,6 +49,7 @@ final class InstagramMediaController
                 [
                     'fields' => 'id,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count',
                     'limit' => $limit,
+                    'after' => $request->query('after'),
                 ]
             );
 
