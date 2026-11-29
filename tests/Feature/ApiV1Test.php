@@ -65,6 +65,68 @@ final class ApiV1Test extends TestCase
             ->assertJsonFragment(['id' => $workspaceId, 'name' => 'Brand Baru']);
     }
 
+    public function test_instagram_redirect_uses_meta_unified_login_configuration(): void
+    {
+        config([
+            'services.meta.app_id' => '123456789',
+            'services.meta.login_config_id' => '987654321',
+            'services.meta.redirect_uri' => 'https://sosmed.garudaserver.cloud/api/v1/integrations/instagram/callback',
+        ]);
+
+        $user = User::create(['name' => 'OAuth Admin', 'email' => 'oauth@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'OAuth Workspace', 'slug' => 'oauth-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+
+        $response = $this->actingAs($user)->postJson('/api/v1/integrations/instagram/redirect', [
+            'workspace_id' => $workspace->id,
+        ])->assertOk();
+
+        $url = $response->json('data.authorization_url');
+        $this->assertStringStartsWith('https://www.facebook.com/dialog/oauth?', $url);
+        $this->assertStringContainsString('client_id=123456789', $url);
+        $this->assertStringContainsString('config_id=987654321', $url);
+        $this->assertStringContainsString('response_type=code', $url);
+        $this->assertStringContainsString('redirect_uri=', $url);
+    }
+
+    public function test_instagram_unified_login_callback_stores_assigned_instagram_accounts(): void
+    {
+        config([
+            'services.meta.app_id' => '123456789',
+            'services.meta.app_secret' => 'test-app-secret',
+            'services.meta.graph_version' => 'v27.0',
+            'services.meta.frontend_url' => 'https://sosmed.garudaserver.cloud',
+        ]);
+
+        $user = User::create(['name' => 'OAuth Callback', 'email' => 'oauth-callback@example.test', 'password' => 'StrongPassword!2026']);
+        $workspace = Workspace::create(['name' => 'OAuth Callback Workspace', 'slug' => 'oauth-callback-workspace', 'owner_id' => $user->id]);
+        $workspace->members()->attach($user->id, ['role' => 'owner']);
+        $state = 'unified-login-test-state';
+        \Illuminate\Support\Facades\Cache::put('meta_instagram_oauth:'.$state, [
+            'workspace_id' => $workspace->id,
+            'user_id' => $user->id,
+        ], now()->addMinutes(10));
+
+        \Illuminate\Support\Facades\Http::fake([
+            'graph.facebook.com/v27.0/oauth/access_token*' => \Illuminate\Support\Facades\Http::response(['access_token' => 'test-system-user-token'], 200),
+            'graph.facebook.com/v27.0/me?*' => \Illuminate\Support\Facades\Http::response(['id' => 'app-scoped-user', 'client_business_id' => 'business-123'], 200),
+            'graph.facebook.com/v27.0/me/assigned_instagram_accounts*' => \Illuminate\Support\Facades\Http::response(['data' => [
+                ['id' => '17840000000000001', 'username' => 'test_business_ig'],
+            ]], 200),
+        ]);
+
+        $this->get('/api/v1/integrations/instagram/callback?code=authorization-code&state='.$state)
+            ->assertRedirect('https://sosmed.garudaserver.cloud/?integration=instagram_connected');
+
+        $account = ChannelAccount::where('workspace_id', $workspace->id)->where('external_account_id', '17840000000000001')->first();
+        $this->assertNotNull($account);
+        $this->assertSame('test_business_ig', $account->username);
+        $this->assertSame('connected', $account->status);
+        $this->assertSame('test-system-user-token', $account->token_ciphertext);
+        $this->assertSame('unified_login', $account->metadata['login_method']);
+        $this->assertSame('business-123', $account->metadata['client_business_id']);
+    }
+
     public function test_workspace_member_can_list_and_mark_inbox_items_read(): void
     {
         $user = User::create(['name' => 'Inbox Admin', 'email' => 'inbox@example.test', 'password' => 'StrongPassword!2026']);
