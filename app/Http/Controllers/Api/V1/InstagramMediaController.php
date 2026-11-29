@@ -82,14 +82,20 @@ final class InstagramMediaController
 
         try {
             $base = 'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0');
-            $mediaResponse = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$account->external_account_id.'/media', [
+            $mediaResponse = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$mediaId, [
                 'fields' => 'id,media_type,media_product_type,like_count,comments_count',
-                'limit' => 50,
             ]);
-            if (!$mediaResponse->successful()) return $this->unavailable('instagram_media_unavailable', $account);
-
-            $media = collect($mediaResponse->json('data', []))->first(fn (array $item) => (string) ($item['id'] ?? '') === $mediaId);
-            if (!$media) return response()->json(['message' => 'Konten tidak ditemukan pada akun Instagram workspace ini.'], 404);
+            if (!$mediaResponse->successful()) {
+                $code = (int) $mediaResponse->json('error.code', 0);
+                Log::info('Instagram media lookup for insights failed', [
+                    'channel_account_id' => $account->id,
+                    'media_id' => $mediaId,
+                    'http_status' => $mediaResponse->status(),
+                    'meta_error_code' => $code,
+                ]);
+                return $this->unavailable($code === 200 ? 'instagram_media_permission_missing' : 'instagram_media_insights_unavailable', $account);
+            }
+            $media = $mediaResponse->json();
 
             // Request each metric separately. A metric unsupported for one media type
             // must not cause every other valid metric to disappear.
