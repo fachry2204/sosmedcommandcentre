@@ -135,7 +135,7 @@ final class InstagramInsightsController
                         'meta_error_message' => $followerResponse->json('error.message'),
                     ]);
                 }
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 Log::info('Instagram follower_count snapshot request exception', [
                     'channel_account_id' => $account->id,
                     'message' => $exception->getMessage(),
