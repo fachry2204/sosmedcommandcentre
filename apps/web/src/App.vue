@@ -61,7 +61,7 @@ const growth=[38,47,55,54,66,76,87]
 const maxGrowth=Math.max(...growth)
 function selectAccount(id:string){activeId.value=id;showAccounts.value=false}
 function openSection(label:string){activeNav.value=label;const slug=label==='Dashboard'?'dashboard':label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan');if(window.location.hash!=='#'+slug)window.location.hash=slug}
-function syncHash(){const slug=window.location.hash.slice(1);const match=navItems.find(x=>(x.label==='Dashboard'?'dashboard':x.label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan'))===slug);if(match)activeNav.value=match.label}
+function syncHash(){const slug=window.location.hash.slice(1);const match=navItems.value.find(x=>(x.label==='Dashboard'?'dashboard':x.label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan'))===slug);if(match)activeNav.value=match.label}
 function refreshDashboard(){lastRefresh.value=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});window.dispatchEvent(new CustomEvent('dashboard-refresh'))}
 watch(selectedWorkspaceId,()=>{void refreshInboxBadge()},{immediate:true})
 onMounted(()=>{
