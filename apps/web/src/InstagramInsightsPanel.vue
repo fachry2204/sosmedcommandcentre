@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramInsightResponse } from './lib/api'
 
 const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
-const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return range === 'Tampilkan Semua' ? 'total_over_range' : days <= 1 ? 'day' : days <= 7 ? 'week' : days <= 28 ? 'days_28' : 'month' })
+const period = computed(() => 'day')
 const result = ref<InstagramInsightResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -48,13 +48,28 @@ async function load() {
     const range = props.dateRange ?? '7 Hari Terakhir'
     const today = new Date()
     const toIso = (date: Date) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-')
-    let since: string | undefined
-    let until: string | undefined
-    if (range === 'Tampilkan Semua') { since = undefined; until = undefined }
-    else if (range.startsWith('custom:')) { const parts = range.split(':'); since = parts[1]; until = parts[2] }
-    else { const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()); const days = range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? today.getDate() : Number(range.match(/\d+/)?.[0] || 7); if (range === 'Bulan Ini') start.setDate(1); else start.setDate(start.getDate() - days + 1); since = toIso(start); until = toIso(today) }
-    const response = await commandCenterApi.instagramInsights(props.workspaceId, { period: period.value, since, until })
-    result.value = response.data
+    let sinceDate: Date
+    let untilDate: Date
+    if (range.startsWith('custom:')) {
+      const parts = range.split(':')
+      sinceDate = new Date(parts[1] + 'T00:00:00')
+      untilDate = new Date(parts[2] + 'T00:00:00')
+    } else {
+      untilDate = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+      const days = range === 'Tampilkan Semua' ? 30 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? today.getDate() : Number(range.match(/\d+/)?.[0] || 7)
+      sinceDate = new Date(untilDate)
+      if (range === 'Bulan Ini') sinceDate.setDate(1)
+      else sinceDate.setDate(sinceDate.getDate() - Math.min(days, 30) + 1)
+    }
+    if (untilDate > today) untilDate = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    const maxSince = new Date(untilDate)
+    maxSince.setDate(maxSince.getDate() - 29)
+    const rangeLimited = sinceDate < maxSince
+    if (rangeLimited) sinceDate = maxSince
+    const response = await commandCenterApi.instagramInsights(props.workspaceId, {
+      period: period.value, since: toIso(sinceDate), until: toIso(untilDate),
+    })
+    result.value = { ...response.data, range_limited: rangeLimited }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Gagal mengambil Instagram Insights.'
     result.value = null
@@ -83,7 +98,7 @@ watch(() => [props.workspaceId, props.dateRange], () => void load(), { immediate
     <div v-else-if="result && !result.available" class="insights-state">
       <strong>Insights belum tersedia</strong>
       <p>{{ statusMessage }}</p>
-      <small v-if="result.diagnostic" class="insights-diagnostic">Detail Meta: {{ result.diagnostic }}</small>
+      <small v-if="result.range_limited" class="insights-diagnostic">Meta membatasi Insights pada 30 hari terakhir. Rentang otomatis disesuaikan.</small>\n      <small v-if="result.diagnostic" class="insights-diagnostic">Detail Meta: {{ result.diagnostic }}</small>
     </div>
     <div v-else-if="cards.length" class="insights-grid">
       <article v-for="card in cards" :key="card.key" class="insights-card">
