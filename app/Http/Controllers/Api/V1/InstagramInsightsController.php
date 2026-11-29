@@ -56,18 +56,24 @@ final class InstagramInsightsController
             ]]);
         }
 
-        $period = $data['period'] ?? 'day';
+        // Account reach and several current Instagram metrics are daily metrics.
+        // Normalize legacy month/week/aggregate selections to a daily series.
+        $period = 'day';
+        $until = !empty($data['until']) ? now()->parse($data['until'])->endOfDay() : now();
+        if ($until->gt(now())) $until = now();
+        $since = !empty($data['since']) ? now()->parse($data['since'])->startOfDay() : $until->copy()->subDays(29);
+        $maxSince = $until->copy()->subDays(29)->startOfDay();
+        $rangeLimited = $since->lt($maxSince);
+        if ($rangeLimited) $since = $maxSince;
+        if ($since->gt($until)) $since = $until->copy()->startOfDay();
+
         $params = [
             'metric' => implode(',', self::METRICS),
             'period' => $period,
             'metric_type' => 'total_value',
         ];
-        if (!empty($data['since'])) {
-            $params['since'] = strtotime($data['since']);
-        }
-        if (!empty($data['until'])) {
-            $params['until'] = strtotime($data['until']);
-        }
+        $params['since'] = $since->timestamp;
+        $params['until'] = $until->timestamp;
 
         try {
             // Meta accepts a comma-separated metric list. Fetching each metric separately
@@ -102,6 +108,7 @@ final class InstagramInsightsController
                     'meta_error_code' => $code,
                     'account' => ['id' => $account->id, 'username' => $account->username],
                     'period' => $period,
+                    'range_limited' => $rangeLimited,
                     'metrics' => [],
                     'fetched_at' => now()->toIso8601String(),
                 ]]);
@@ -150,6 +157,9 @@ final class InstagramInsightsController
                 'diagnostic' => count($metrics) > 0 ? null : 'Meta merespons tanpa mengembalikan metrik untuk periode ini.',
                 'account' => ['id' => $account->id, 'username' => $account->username],
                 'period' => $period,
+                'since' => $since->toDateString(),
+                'until' => $until->toDateString(),
+                'range_limited' => $rangeLimited,
                 'metrics' => $metrics,
                 'fetched_at' => now()->toIso8601String(),
             ]]);
