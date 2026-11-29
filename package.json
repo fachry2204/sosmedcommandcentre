@@ -1,0 +1,14 @@
+{
+  "name": "sosmed-command-centre",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "build": "npm run build --workspace=sosmed-command-center-web",
+    "type-check": "npm run type-check --workspace=sosmed-command-center-web"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
