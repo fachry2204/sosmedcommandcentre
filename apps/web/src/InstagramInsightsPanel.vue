@@ -33,7 +33,7 @@ const statusMessage = computed(() => {
     instagram_account_not_connected: 'Belum ada akun Instagram yang terhubung pada workspace ini.',
     instagram_account_disconnected: 'Akun Instagram terputus. Hubungkan kembali untuk membaca Insights.',
     instagram_reauthorization_required: 'Token Instagram tidak berlaku. Silakan hubungkan ulang akun.',
-    instagram_insights_permission_missing: 'Meta menolak akses Insights (kode #10). Periksa izin instagram_business_manage_insights pada Meta App, pastikan akun memiliki akses, lalu otorisasi ulang Instagram.',
+    instagram_insights_permission_missing: 'Meta menolak akses Insights (kode #10). Aplikasi ini memakai Facebook Login for Business. Pastikan permission instagram_manage_insights sudah diminta dan diberikan, lalu hubungkan ulang akun.',
     instagram_audience_threshold_not_met: 'Akun belum memenuhi ambang audiens minimum Meta untuk sebagian metrik Insights.',
     instagram_rate_limited: 'Meta membatasi sementara permintaan Insights untuk akun ini. Tunggu beberapa menit lalu segarkan kembali.',
     instagram_insights_unavailable: 'Meta belum menyediakan data Insights untuk permintaan ini.',
