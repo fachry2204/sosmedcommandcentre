@@ -112,7 +112,7 @@ final class InstagramMediaController
                     ->values()
                     ->all();
             } else {
-                $responses = Http::pool(fn (\Illuminate\Http\Client\Pool $pool) =>
+                $responses = Http::pool(fn ($pool) =>
                     collect($metricNames)->map(fn (string $metricName) =>
                         $pool->as($metricName)->acceptJson()->withToken($account->token_ciphertext)->timeout(15)
                             ->get($base.'/'.$mediaId.'/insights', ['metric' => $metricName])
