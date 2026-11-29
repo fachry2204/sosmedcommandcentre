@@ -82,7 +82,7 @@ async function load() {
     const collected: InstagramMedia[] = []
     let hasNext = true
     let pageCount = 0
-    while (hasNext && pageCount < 20) {
+    while (hasNext && pageCount < 100) {
       const result = await commandCenterApi.instagramMedia(props.workspaceId, 50, after)
       if (!result.data.available) { reason.value = result.data.reason ?? 'instagram_media_unavailable'; items.value = []; return }
       const batch = result.data.items ?? []
