@@ -2,21 +2,28 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { commandCenterApi, type InstagramGrowthResponse } from './lib/api'
 const props = defineProps<{ workspaceId: number | null; dateRange?: string }>()
-const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return range === 'Tampilkan Semua' ? 'days_28' : days <= 1 ? 'day' : days <= 7 ? 'week' : 'days_28' })
+const period = computed(() => { const range = props.dateRange ?? '7 Hari Terakhir'; const days = range.startsWith('custom:') ? Math.ceil((new Date(range.split(':')[2]).getTime() - new Date(range.split(':')[1]).getTime()) / 86400000) + 1 : range === 'Hari Ini' ? 1 : range === 'Bulan Ini' ? new Date().getDate() : Number(range.match(/\d+/)?.[0] || 7); return range === 'Tampilkan Semua' ? 'total_over_range' : days <= 1 ? 'day' : days <= 7 ? 'week' : days <= 28 ? 'days_28' : 'total_over_range' })
 const result = ref<InstagramGrowthResponse | null>(null)
 const loading = ref(false)
 const error = ref('')
 const rows = computed(() => {
   const metric = result.value?.metrics?.find(item => item.name === 'follows_and_unfollows')
   const values = metric?.values ?? []
-  return values.map(item => {
-    const raw = item.value
+  const parse = (raw: unknown) => {
     const object = raw && typeof raw === 'object' ? raw as Record<string, number> : { net: Number(raw || 0) }
     const follows = Number(object.follows ?? object.followers ?? object.follow ?? 0)
     const unfollows = Number(object.unfollows ?? object.unfollow ?? 0)
     const net = object.net !== undefined ? Number(object.net) : follows - unfollows
-    return { date: item.end_time ? new Date(item.end_time).toLocaleDateString('id-ID',{day:'2-digit',month:'short'}) : 'Periode', follows, unfollows, net, raw: object }
-  })
+    return { follows, unfollows, net, raw: object }
+  }
+  const total = metric?.total_value?.value
+  if (total !== undefined && total !== null) {
+    return [{ date: 'Total periode', ...parse(total) }]
+  }
+  return values.map(item => ({
+    date: item.end_time ? new Date(item.end_time).toLocaleDateString('id-ID',{day:'2-digit',month:'short'}) : 'Periode',
+    ...parse(item.value),
+  }))
 })
 const totals = computed(() => rows.value.reduce((acc,row)=>({follows:acc.follows+row.follows,unfollows:acc.unfollows+row.unfollows,net:acc.net+row.net}),{follows:0,unfollows:0,net:0}))
 const statusMessages: Record<string,string> = {
@@ -25,6 +32,7 @@ const statusMessages: Record<string,string> = {
  instagram_reauthorization_required:'Sesi Instagram perlu diotorisasi ulang.',
  instagram_insights_permission_missing:'Izin instagram_business_manage_insights belum tersedia.',
  instagram_insights_unavailable:'Meta belum menyediakan data pertumbuhan untuk periode ini.',
+ instagram_rate_limited:'Meta membatasi sementara permintaan Insights untuk akun ini. Tunggu beberapa menit lalu segarkan kembali.',
 }
 const status = computed(()=>result.value?.reason ? statusMessages[result.value.reason] ?? 'Data pertumbuhan belum tersedia.' : '')
 async function load(){
