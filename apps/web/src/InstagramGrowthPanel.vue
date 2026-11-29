@@ -30,7 +30,7 @@ const statusMessages: Record<string,string> = {
  instagram_account_not_connected:'Hubungkan akun Instagram untuk melihat pertumbuhan pengikut.',
  instagram_account_disconnected:'Akun Instagram terputus. Hubungkan ulang untuk melanjutkan.',
  instagram_reauthorization_required:'Sesi Instagram perlu diotorisasi ulang.',
- instagram_insights_permission_missing:'Meta menolak akses Insights (kode #10). Periksa izin instagram_business_manage_insights pada Meta App, akses akun, dan otorisasi ulang setelah izin tersedia.',
+ instagram_insights_permission_missing:'Meta menolak akses Insights (kode #10). Aplikasi ini memakai Facebook Login for Business. Tambahkan permission instagram_manage_insights (bukan instagram_business_manage_insights) ke Login Configuration, lalu hubungkan ulang akun.',
  instagram_insights_unavailable:'Meta belum menyediakan data pertumbuhan untuk periode ini.',
  instagram_rate_limited:'Meta membatasi sementara permintaan Insights untuk akun ini. Tunggu beberapa menit lalu segarkan kembali.',
 }
