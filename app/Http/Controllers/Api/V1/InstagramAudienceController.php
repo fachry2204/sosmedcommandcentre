@@ -102,10 +102,16 @@ final class InstagramAudienceController
             $response = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($this->base($account), [
                 'metric' => 'follows_and_unfollows',
                 'period' => $period,
+                'metric_type' => 'total_value',
                 ...(!empty($range['since']) ? ['since' => strtotime($range['since'])] : []),
                 ...(!empty($range['until']) ? ['until' => strtotime($range['until'])] : []),
             ]);
-            if (!$response->successful()) return $this->unavailable($this->providerReason($response), $account);
+            if (!$response->successful()) {
+                $reason = $this->providerReason($response);
+                $message = (string) ($response->json('error.message') ?? 'Meta belum mengembalikan data pertumbuhan.');
+                Log::info('Instagram growth metric unavailable', ['channel_account_id' => $account->id, 'http_status' => $response->status(), 'meta_error_code' => (int) $response->json('error.code', 0), 'meta_error_message' => $message]);
+                return response()->json(['data' => ['available' => false, 'reason' => $reason, 'diagnostic' => $message, 'account' => ['id' => $account->id, 'username' => $account->username], 'metrics' => []]]);
+            }
             return response()->json(['data' => [
                 'available' => true,
                 'reason' => null,
