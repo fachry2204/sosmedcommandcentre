@@ -6,6 +6,7 @@ use App\Models\ChannelAccount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 final class ChannelAccountController
 {
@@ -22,6 +23,30 @@ final class ChannelAccountController
         $accounts = ChannelAccount::query()
             ->where('workspace_id', $data['workspace_id'])
             ->get(['id', 'workspace_id', 'provider', 'external_account_id', 'display_name', 'username', 'status', 'token_expires_at', 'metadata', 'created_at']);
+
+        foreach ($accounts->where('provider', 'instagram')->where('status', 'connected') as $account) {
+            if (blank($account->token_ciphertext)) continue;
+            try {
+                $version = config('services.meta.graph_version', 'v27.0');
+                $profile = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(10)
+                    ->get("https://graph.facebook.com/{$version}/{$account->external_account_id}", [
+                        'fields' => 'id,username,name,profile_picture_url',
+                    ]);
+                if ($profile->successful()) {
+                    $metadata = $account->metadata ?? [];
+                    $metadata['profile_picture_url'] = $profile->json('profile_picture_url');
+                    $metadata['profile_name'] = $profile->json('name');
+                    $account->forceFill([
+                        'username' => $profile->json('username') ?: $account->username,
+                        'display_name' => $profile->json('name') ?: $account->display_name,
+                        'metadata' => $metadata,
+                    ])->save();
+                }
+            } catch (\\Throwable $exception) {
+                // Retain previously saved profile data if Meta is temporarily unavailable.
+            }
+        }
+        $accounts->each(fn (ChannelAccount $account) => $account->refresh());
 
         return response()->json(['data' => $accounts]);
     }
