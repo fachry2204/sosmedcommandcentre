@@ -140,7 +140,7 @@ final class InstagramMediaController
                 'metrics' => $metrics,
                 'fetched_at' => now()->toIso8601String(),
             ]]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::warning('Instagram media insights exception', ['channel_account_id' => $account->id, 'media_id' => $mediaId, 'message' => $exception->getMessage()]);
             return response()->json(['data' => ['available' => false, 'reason' => 'instagram_media_insights_unavailable', 'media_id' => $mediaId, 'metrics' => []]], 502);
         }
