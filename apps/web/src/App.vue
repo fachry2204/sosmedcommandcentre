@@ -12,6 +12,7 @@ import AnalyticsOverview from './AnalyticsOverview.vue'
 import GoalsPanel from './GoalsPanel.vue'
 import AccountComparePanel from './AccountComparePanel.vue'
 import AlertBell from './AlertBell.vue'
+import ActionCenter from './ActionCenter.vue'
 import { commandCenterApi, getApiToken, setApiToken, setSelectedAccountId } from './lib/api'
 import { analyticsApi } from './lib/analytics'
 import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, Target, AtSign, X, Check, Search } from 'lucide-vue-next'
@@ -66,11 +67,11 @@ const rangeDateLabel=computed(()=>{if(range.value==='Tampilkan Semua')return 'Se
 function chooseRange(label:string){range.value=label;showRange.value=false;showCustomRange.value=false}
 function applyCustomRange(){if(customFrom.value&&customTo.value&&customFrom.value<=customTo.value){range.value='custom:'+customFrom.value+':'+customTo.value;showRange.value=false;showCustomRange.value=false}}
 
-const awaitingCommentCount=ref(0), awaitingDmCount=ref(0)
-const navItems=computed(()=>[
+const awaitingCommentCount=ref(0), awaitingDmCount=ref(0), urgentDmCount=ref(0)
+const navItems=computed((): Array<{label:string;icon:any;badge?:string;urgent?:boolean}>=>[
  {label:'Dashboard',icon:LayoutDashboard},
- {label:'Komentar',icon:MessageCircle,...(awaitingCommentCount.value>0?{badge:String(awaitingCommentCount.value)}:{})},
- {label:'Pesan DM',icon:Send,...(awaitingDmCount.value>0?{badge:String(awaitingDmCount.value)}:{})},
+ {label:'Komentar',icon:MessageCircle,urgent:false,...(awaitingCommentCount.value>0?{badge:String(awaitingCommentCount.value)}:{})},
+ {label:'Pesan DM',icon:Send,urgent:urgentDmCount.value>0,...(awaitingDmCount.value>0?{badge:String(awaitingDmCount.value)}:{})},
  {label:'Analisa Akun',icon:ChartNoAxesColumnIncreasing},
  {label:'Insight & AI',icon:Sparkles},
  {label:'Konten & Performa',icon:GalleryVerticalEnd},
@@ -85,8 +86,8 @@ async function refreshInboxBadge(){
  const workspaceId=selectedWorkspaceId.value
  if(!workspaceId){awaitingCommentCount.value=0;awaitingDmCount.value=0;return}
  try{
-  const result=await commandCenterApi.inboxStats(workspaceId)
-  if(selectedWorkspaceId.value===workspaceId){awaitingCommentCount.value=Math.max(0,Number(result.data.summary.awaiting_reply_comments)||0);awaitingDmCount.value=Math.max(0,Number(result.data.summary.awaiting_reply_dms)||0)}
+  const result=await commandCenterApi.actionCenter(workspaceId)
+  if(selectedWorkspaceId.value===workspaceId){awaitingCommentCount.value=Math.max(0,Number(result.data.comments)||0);awaitingDmCount.value=Math.max(0,Number(result.data.dms)||0);urgentDmCount.value=Math.max(0,Number(result.data.dm_urgent)||0)}
  }catch{
   // Keep the last successful count; never replace a failed live request with demo data.
  }
@@ -121,7 +122,7 @@ onUnmounted(()=>{
 <div v-else-if="authReady && authenticated" class="ig-dashboard">
 <aside class="ig-sidebar">
   <div class="ig-brand"><div class="ig-logo"><component :is="platformIcon" :size="30"/></div><div><strong>{{platformName}}<br/>Command Center</strong><small>Analisa · Interaksi · Pertumbuhan</small></div></div>
-  <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge">{{item.badge}}</b></button></nav>
+  <nav class="ig-nav"><button v-for="item in navItems" :key="item.label" :class="{active:activeNav===item.label}" @click="openSection(item.label)"><component :is="item.icon" :size="22"/><span>{{item.label}}</span><b v-if="item.badge" class="nav-badge" :class="{urgent:item.urgent}">{{item.badge}}</b></button></nav>
   <div class="sidebar-wave"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="M0 64 C45 5 60 100 112 56 S190 12 230 48 S270 68 300 20" fill="none" stroke="#ff7a18" stroke-width="2"/><path d="M0 77 C45 25 70 110 120 70 S200 35 245 65 S280 76 300 42" fill="none" stroke="#ffad33" stroke-width="1.5"/></svg></div>
   <ChannelAccounts :workspace-id="selectedWorkspaceId" @disconnected="loadConnectedInstagramProfile"/><button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
@@ -135,6 +136,7 @@ onUnmounted(()=>{
 <div class="connection-copy"><span class="connection-eyebrow">INSTAGRAM BELUM TERHUBUNG</span><h2>Hubungkan akun Instagram untuk melihat dashboard</h2><p v-if="profileLoadError">{{profileLoadError}}</p><p v-else-if="selectedWorkspaceId">Workspace ini belum memiliki akun Instagram yang terhubung. Data analitik, audiens, pertumbuhan, dan konten akan muncul setelah akun berhasil diotorisasi.</p><p v-else>Belum ada workspace yang dipilih. Pilih atau buat workspace, lalu hubungkan akun Instagram Professional (Business atau Creator).</p><button @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button></div>
 </section>
 <template v-else>
+<ActionCenter :workspace-id="selectedWorkspaceId" @open-section="openSection"/>
 <AnalyticsOverview :workspace-id="selectedWorkspaceId" :date-range="range" compact @open-section="openSection"/>
 <GoalsPanel :workspace-id="selectedWorkspaceId"/>
 <AccountComparePanel v-if="instagramAccounts.length>1" :workspace-id="selectedWorkspaceId" :date-range="range" :selected-id="selectedAccountId" @select="applyAccount"/>
@@ -152,6 +154,7 @@ onUnmounted(()=>{
 </div>
 </template>
 <style>
+.nav-badge.urgent{background:#e5484d!important;box-shadow:0 0 0 3px #e5484d33}
 .account-select{display:flex;align-items:center;gap:6px;height:48px;padding:0 10px;border:1px solid #3a2c20;border-radius:12px;background:#141016;color:#ffcf9e}.account-select select{background:transparent;border:0;color:#f7f2ed;font:inherit;font-size:13px;font-weight:700;max-width:170px;cursor:pointer}.account-select option{background:#141016}
 @media(max-width:600px){.account-select{order:4;flex:1 1 100%;height:40px}.account-select select{max-width:none;flex:1}}
 .app-toast{position:fixed;right:24px;bottom:24px;z-index:3000;display:flex;align-items:center;gap:11px;max-width:min(440px,calc(100vw - 32px));padding:14px 16px;border:1px solid #286b51;border-radius:12px;background:#10251e;color:#c8ffe6;box-shadow:0 14px 42px #0009;font-size:13px}.app-toast.error{border-color:#7a3842;background:#2b151a;color:#ffd8de}.app-toast span{flex:1}.app-toast button{display:grid;place-items:center;border:0;background:transparent;color:inherit;cursor:pointer}
