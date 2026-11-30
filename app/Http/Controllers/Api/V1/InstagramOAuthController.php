@@ -186,6 +186,20 @@ final class InstagramOAuthController
                 }
             });
 
+            // Fill the Inbox right away (after the redirect has been sent to the browser).
+            $workspaceId = (int) $stateData['workspace_id'];
+            $connectedIds = $accounts->pluck('id')->map(fn ($id) => (string) $id)->all();
+            dispatch(function () use ($workspaceId, $connectedIds): void {
+                $service = app(\App\Services\Instagram\InboxBackfillService::class);
+                ChannelAccount::query()->where('workspace_id', $workspaceId)->where('provider', 'instagram')
+                    ->whereIn('external_account_id', $connectedIds)->where('status', 'connected')->get()
+                    ->each(function (ChannelAccount $account) use ($service): void {
+                        try { $service->run($account); } catch (\Throwable $exception) {
+                            Log::warning('Inbox import after connect failed', ['channel_account_id' => $account->id, 'message' => $exception->getMessage()]);
+                        }
+                    });
+            })->afterResponse();
+
             return redirect()->away($frontend.'/?integration=instagram_connected');
         } catch (\Throwable $exception) {
             Log::error('Instagram Unified Login callback exception', [

@@ -118,6 +118,8 @@ final class ApiV1Test extends TestCase
             'graph.facebook.com/v27.0/me/assigned_instagram_accounts*' => \Illuminate\Support\Facades\Http::response(['data' => [
                 ['id' => '17840000000000001', 'username' => 'test_business_ig'],
             ]], 200),
+            'graph.facebook.com/v27.0/17840000000000001/media*' => \Illuminate\Support\Facades\Http::response(['data' => []], 200),
+            'graph.facebook.com/v27.0/17840000000000001/conversations*' => \Illuminate\Support\Facades\Http::response(['data' => []], 200),
             'graph.facebook.com/v27.0/17840000000000001*' => \Illuminate\Support\Facades\Http::response(['id' => '17840000000000001', 'username' => 'test_business_ig', 'name' => 'Test Business'], 200),
         ]);
 
@@ -139,6 +141,9 @@ final class ApiV1Test extends TestCase
         $this->assertSame('test-system-user-token', $account->token_ciphertext);
         $this->assertSame('unified_login', $account->metadata['login_method']);
         $this->assertSame('business-123', $account->metadata['client_business_id']);
+        // The inbox is filled right after connecting, without pressing a button.
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_contains($request->url(), '17840000000000001/media'));
+        $this->assertNotNull($account->fresh()->metadata['inbox_backfill']['ran_at'] ?? null);
     }
 
     public function test_workspace_member_can_list_and_mark_inbox_items_read(): void

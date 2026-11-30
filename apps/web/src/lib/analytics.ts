@@ -136,9 +136,14 @@ export const reasonMessages: Record<string, string> = {
   instagram_insights_unavailable: 'Meta belum menyediakan data untuk permintaan ini.',
   competitor_not_business_account: 'Akun tidak ditemukan atau bukan akun Business/Creator publik.',
   instagram_unavailable: 'Meta tidak dapat dihubungi. Coba lagi nanti.',
-  ai_not_configured: 'Fitur AI belum aktif. Admin server perlu mengisi ANTHROPIC_API_KEY di file .env.',
+  ai_not_configured: 'Fitur AI belum aktif. Pemilik workspace dapat mengisi API key di Pengaturan → Asisten AI.',
   ai_unavailable: 'Layanan AI sedang tidak tersedia. Coba lagi beberapa saat lagi.',
   ai_refused: 'AI tidak dapat membuat ringkasan untuk data ini.',
+  ai_auth_failed: 'API key ditolak oleh penyedia AI. Periksa kembali key di Pengaturan → Asisten AI.',
+  ai_model_not_found: 'Model AI tidak ditemukan. Periksa nama model di Pengaturan → Asisten AI.',
+  ai_rate_limited: 'Batas pemakaian/kuota penyedia AI tercapai. Coba lagi nanti atau cek kuota di console penyedia.',
+  ai_billing: 'Saldo atau penagihan di akun penyedia AI bermasalah.',
+  ai_empty_response: 'AI tidak mengembalikan jawaban. Coba lagi.',
   not_enough_comments: 'Minimal 5 komentar publik pada periode ini dibutuhkan. Komentar masuk melalui webhook Instagram.',
 }
 

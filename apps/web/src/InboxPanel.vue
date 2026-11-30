@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CheckCheck, Search, Send, RefreshCw, MessageCircle, Instagram } from 'lucide-vue-next'
 import { commandCenterApi, type InboxItem, type InboxThread, type InboxNote, type WorkspaceMember } from './lib/api'
 import { analyticsApi, errorReason, reasonText } from './lib/analytics'
+import InboxSyncBar from './InboxSyncBar.vue'
 
 const props = defineProps<{ workspaceId: number | null; platform: string }>()
 const items = ref<InboxItem[]>([])
@@ -155,6 +156,7 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 
 <template>
 <section class="live-inbox">
+  <InboxSyncBar :workspace-id="workspaceId" @imported="load(); loadThreads(); loadManagementData()"/>
   <div class="live-inbox-stats">
     <article><span>Belum dibaca · seluruh workspace</span><strong>{{ unreadCount }}</strong></article>
     <article><span>Komentar belum dibaca · seluruh workspace</span><strong>{{ commentCount }}</strong></article>

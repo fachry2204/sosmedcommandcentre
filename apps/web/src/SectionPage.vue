@@ -15,11 +15,13 @@ import CompetitorPanel from './CompetitorPanel.vue'
 import AnalyticsReportPanel from './AnalyticsReportPanel.vue'
 import ShareLinksPanel from './ShareLinksPanel.vue'
 import DigestPanel from './DigestPanel.vue'
+import WorkspaceManager from './WorkspaceManager.vue'
+import AiSettingsPanel from './AiSettingsPanel.vue'
 import ContentCalendar from './ContentCalendar.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
 const props=defineProps<{section:string;platform?:string;workspaceId?:number|null;dateRange?:string}>()
-const emit=defineEmits<{(event:'workspace-change',id:number|null):void}>()
+const emit=defineEmits<{(event:'workspace-change',id:number|null):void;(event:'workspaces-changed'):void}>()
 const platformName=computed(()=>({instagram:'Instagram',tiktok:'TikTok',facebook:'Facebook',youtube:'YouTube'}[props.platform??'instagram']??'Instagram'))
 const platformIcon=computed(()=>({instagram:Instagram,tiktok:Music2,facebook:Facebook,youtube:Youtube}[props.platform??'instagram']??Instagram))
 const platformProfile=computed(()=>{
@@ -133,21 +135,8 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div class="section-grid-two"><article class="neon-panel"><header><Shield/><h2>Aturan Moderasi</h2></header><div class="mini-breakdown"><span>Deteksi kata kasar <b>Belum dijalankan</b></span><span>Filter spam link <b>Belum dijalankan</b></span><span>Prioritas akun <b>Belum dijalankan</b></span><span>Persetujuan admin <b>Wajib sebelum tindakan</b></span></div><p class="muted">Aturan moderasi masih berupa konfigurasi rencana. Tidak ada tindakan otomatis yang dikirim ke Instagram.</p></article></div>
 </template>
 <template v-else-if="section==='Pengaturan'">
-<div class="settings-layout"><nav class="settings-menu"><button :class="{current:settingsSection==='Akun Media Sosial'}" @click="settingsSection='Akun Media Sosial'"><component :is="platformIcon"/> Akun Media Sosial</button><button :class="{current:settingsSection==='Workspace'}" @click="settingsSection='Workspace'"><Users/> Workspace</button><button :class="{current:settingsSection==='Notifikasi'}" @click="settingsSection='Notifikasi'"><Bell/> Notifikasi</button><button :class="{current:settingsSection==='Keamanan'}" @click="settingsSection='Keamanan'"><Shield/> Keamanan</button><button :class="{current:settingsSection==='Preferensi'}" @click="settingsSection='Preferensi'"><Settings2/> Preferensi</button></nav><div class="settings-content"><article v-if="settingsSection==='Akun Media Sosial'" class="neon-panel"><header><component :is="platformIcon"/><h2>Akun Instagram Workspace</h2></header><ChannelAccounts :workspace-id="workspaceId ?? null"/></article><article v-if="settingsSection==='Workspace'" class="neon-panel workspace-settings-panel">
-<header><Users/><h2>Manajemen Workspace</h2></header>
-<p class="muted">Buat workspace terpisah untuk setiap brand, bisnis, atau tim. Setiap workspace memiliki koneksi Instagram, inbox, pengaturan, dan data masing-masing.</p>
-<label class="workspace-active-label">Workspace aktif
-<select :value="workspaceId ?? ''" @change="emit('workspace-change',Number(($event.target as HTMLSelectElement).value)||null)">
-<option value="" disabled>Pilih workspace</option>
-<option v-for="workspace in workspaces" :key="workspace.id" :value="workspace.id">{{workspace.name}} · {{workspace.role}}</option>
-</select></label>
-<div class="workspace-list">
-<div v-for="workspace in workspaces" :key="workspace.id" class="workspace-list-item"><span><b>{{workspace.name}}</b><small>{{workspace.slug}} · {{workspace.role}}</small></span><b v-if="workspace.id===workspaceId" class="positive">Aktif</b><button v-else class="section-outline-btn" @click="emit('workspace-change',workspace.id)">Gunakan</button></div>
-<p v-if="!workspaces.length" class="muted">Belum ada workspace. Buat workspace pertama Anda.</p>
-</div>
-<div class="workspace-add-form"><label>Nama workspace baru<input v-model="newWorkspaceName" maxlength="120" placeholder="Contoh: Soundfresh.ID"/></label><button class="section-primary-btn" :disabled="workspaceSaving||newWorkspaceName.trim().length<2" @click="addWorkspace"><Plus :size="16"/> {{workspaceSaving?'Membuat…':'Tambah Workspace'}}</button></div>
-<p v-if="workspaceError" class="negative">{{workspaceError}}</p>
-</article>
+<div class="settings-layout"><nav class="settings-menu"><button :class="{current:settingsSection==='Akun Media Sosial'}" @click="settingsSection='Akun Media Sosial'"><component :is="platformIcon"/> Akun Media Sosial</button><button :class="{current:settingsSection==='Workspace'}" @click="settingsSection='Workspace'"><Users/> Workspace</button><button :class="{current:settingsSection==='Notifikasi'}" @click="settingsSection='Notifikasi'"><Bell/> Notifikasi</button><button :class="{current:settingsSection==='Keamanan'}" @click="settingsSection='Keamanan'"><Shield/> Keamanan</button><button :class="{current:settingsSection==='AI'}" @click="settingsSection='AI'"><Sparkles/> Asisten AI</button><button :class="{current:settingsSection==='Preferensi'}" @click="settingsSection='Preferensi'"><Settings2/> Preferensi</button></nav><div class="settings-content"><article v-if="settingsSection==='Akun Media Sosial'" class="neon-panel"><header><component :is="platformIcon"/><h2>Akun Instagram Workspace</h2></header><ChannelAccounts :workspace-id="workspaceId ?? null"/></article><article v-if="settingsSection==='Workspace'" class="neon-panel"><WorkspaceManager :workspace-id="workspaceId ?? null" @workspace-change="emit('workspace-change',$event)" @workspaces-changed="emit('workspaces-changed')"/></article>
+<article v-if="settingsSection==='AI'" class="neon-panel"><AiSettingsPanel :workspace-id="workspaceId ?? null"/></article>
 <article v-if="settingsSection==='Notifikasi'||settingsSection==='Preferensi'" class="neon-panel setting-options"><header><Bell/><h2>Preferensi Notifikasi</h2></header><label v-for="(v,k) in [{key:'push',title:'Notifikasi dalam aplikasi',desc:'Pemberitahuan komentar, DM, dan aktivitas akun.'},{key:'email',title:'Notifikasi email',desc:'Terima ringkasan aktivitas melalui email.'},{key:'weekly',title:'Laporan mingguan',desc:'Ringkasan performa akun setiap minggu.'},{key:'security',title:'Peringatan keamanan',desc:'Pemberitahuan aktivitas login dan perubahan akses.'}]" :key="v.key"><span><b>{{v.title}}</b><small>{{v.desc}}</small></span><input type="checkbox" v-model="settings[v.key]"/></label><button class="section-primary-btn" @click="saveWorkspaceSettings"><Save :size="16"/> Simpan Pengaturan</button><small v-if="sent" class="positive">Pengaturan berhasil disimpan.</small></article>
 <article v-if="settingsSection==='Keamanan'" class="neon-panel"><header><Shield/><h2>Keamanan & Akses</h2></header><div class="mini-breakdown"><span>Autentikasi dua faktor <b class="positive">Direkomendasikan</b></span><span>Status koneksi {{platformName}} <b>Belum dihubungkan</b></span><span>Riwayat akses <b>Belum tersedia</b></span></div><p class="muted">Pengaturan keamanan akun {{platformName}} akan tersedia setelah integrasi API resmi.</p></article>
 </div></div>

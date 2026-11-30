@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AiAssistController;
+use App\Http\Controllers\Api\V1\AiSettingsController;
 use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\GoalController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Api\V1\DigestController;
 use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
+use App\Http\Controllers\Api\V1\InboxSyncController;
 use App\Http\Controllers\Api\V1\ConversationManagementController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
 use App\Http\Controllers\Api\V1\InstagramInsightsController;
@@ -43,6 +45,8 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
         Route::post('/workspaces', [WorkspaceController::class, 'store'])->name('api.v1.workspaces.store');
+        Route::patch('/workspaces/{workspace}', [WorkspaceController::class, 'update']);
+        Route::delete('/workspaces/{workspace}', [WorkspaceController::class, 'destroy'])->middleware('throttle:5,1');
         Route::get('/channels', [ChannelAccountController::class, 'index']);
         Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
         Route::get('/instagram/audience', [InstagramAudienceController::class, 'audience']);
@@ -59,6 +63,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/analytics/instagram/ai-reports', [AnalyticsController::class, 'aiReports']);
         Route::post('/analytics/instagram/ai-summary', [AnalyticsController::class, 'aiSummary'])->middleware('throttle:5,1');
         Route::post('/analytics/instagram/audience-voice', [AnalyticsController::class, 'audienceVoice'])->middleware('throttle:5,1');
+        Route::get('/ai-settings', [AiSettingsController::class, 'show']);
+        Route::put('/ai-settings', [AiSettingsController::class, 'update'])->middleware('throttle:10,1');
+        Route::post('/ai-settings/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1');
         Route::post('/ai/captions', [AiAssistController::class, 'captions'])->middleware('throttle:10,1');
         Route::post('/inbox/{item}/suggest-reply', [AiAssistController::class, 'suggestReply'])->middleware('throttle:20,1');
         Route::get('/digest', [DigestController::class, 'show']);
@@ -79,6 +86,8 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);
+        Route::post('/inbox/backfill', [InboxSyncController::class, 'backfill'])->middleware('throttle:4,1');
+        Route::get('/inbox/diagnostics', [InboxSyncController::class, 'diagnostics']);
         Route::get('/inbox/members', [ConversationManagementController::class, 'members']);
         Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);
         Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);

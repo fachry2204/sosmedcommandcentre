@@ -13,3 +13,4 @@ Schedule::command('instagram:sync-analytics --days=1')->everySixHours()->without
 Schedule::command('analytics:generate-alerts')->hourlyAt(23)->withoutOverlapping();
 Schedule::command('analytics:weekly-digest')->weeklyOn(1, '07:41')->withoutOverlapping();
 Schedule::command('instagram:sync-stories')->hourlyAt(41)->withoutOverlapping();
+Schedule::command('instagram:sync-inbox')->everyFifteenMinutes()->withoutOverlapping();

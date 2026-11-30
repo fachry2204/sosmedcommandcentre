@@ -10,7 +10,7 @@ use App\Models\ReplyTemplate;
 use App\Models\SharedReport;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Services\Ai\ClaudeInsightNarrator;
+use App\Services\Ai\AiNarrator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,7 +32,7 @@ final class AssistAndShareTest extends TestCase
 
     private function fakeNarrator(): object
     {
-        $fake = new class extends ClaudeInsightNarrator {
+        $fake = new class extends AiNarrator {
             public array $brief = [];
             public array $context = [];
             public function configured(): bool { return true; }
@@ -47,7 +47,7 @@ final class AssistAndShareTest extends TestCase
                 return ['suggestions' => [['tone' => 'ramah', 'text' => 'Terima kasih!']], 'needs_human' => false, 'note' => ''];
             }
         };
-        $this->app->instance(ClaudeInsightNarrator::class, $fake);
+        $this->app->instance(AiNarrator::class, $fake);
 
         return $fake;
     }
