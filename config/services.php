@@ -10,4 +10,16 @@ return [
         'graph_version' => env('META_GRAPH_VERSION', 'v27.0'),
         'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
     ],
+
+    'telegram' => [
+        // Optional: bot token for the weekly digest (server-side only).
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+    ],
+
+    'anthropic' => [
+        // Server-side only. Used for AI insight summaries; never sent to the browser.
+        'api_key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+        'effort' => env('ANTHROPIC_EFFORT', 'medium'),
+    ],
 ];

@@ -11,10 +11,9 @@
 
 ## API setup
 
-From the repository root:
+The Laravel API lives in the repository root:
 
 ```bash
-cd apps/api
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -73,10 +72,9 @@ The current OAuth flow requests `instagram_business_basic`, `instagram_business_
 ## Tests
 
 ```bash
-cd apps/api
 php artisan test
 ```
 
 ## Production deployment
 
-The Vercel project deploys only `apps/web`. Deploy `apps/api` separately to a PHP 8.3+ host with HTTPS, MySQL and Redis. Set `VITE_API_BASE_URL` in Vercel to the deployed API base URL and configure API CORS to allow the frontend domain. Never commit `.env`, Meta app secrets or access tokens.
+Production is deployed by GitHub Actions to the Plesk host (see [Plesk deployment](PLESK_DEPLOYMENT.md)). The Laravel app lives in the repository root and the Vue frontend is built into `public/frontend`. Never commit `.env`, Meta app secrets, Anthropic API keys or access tokens.

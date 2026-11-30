@@ -7,10 +7,10 @@ This guide deploys the API separately from the Vue frontend. The Vercel project 
 In Plesk, create an HTTPS subdomain such as `api.your-domain.tld`. Enable Let's Encrypt SSL and point its document root to the Laravel public directory:
 
 ```text
-apps/api/public
+public
 ```
 
-Do not expose the `apps/api` project root or its `.env` file as the public document root.
+Do not expose the repository root or its `.env` file as the public document root.
 
 ## 2. Configure PHP
 
@@ -31,10 +31,10 @@ Enable Composer 2 for the subscription/domain.
 
 ## 3. Deploy source and install dependencies
 
-Clone the repository using Plesk Git or deploy it with your normal Git workflow. From the API directory:
+Clone the repository using Plesk Git or deploy it with your normal Git workflow. From the repository root:
 
 ```bash
-cd /path/to/repository/apps/api
+cd /path/to/repository
 composer install --no-dev --prefer-dist --optimize-autoloader
 cp .env.example .env
 php artisan key:generate
