@@ -26,6 +26,7 @@ export type AnalyticsOverview = {
   posts?: PostRow[]
   inbox?: { total: number; comments: number; messages: number; unanswered: number; response_rate: number | null; avg_response_minutes: number | null }
   recommendations?: Recommendation[]
+  stories?: { count: number; per_day: number | null; avg_reach: number | null; avg_views: number | null; avg_replies: number | null; exit_rate: number | null; tap_forward_rate: number | null; tap_back_rate: number | null; items: Array<{ media_id: string; posted_at: string | null; thumbnail_url: string | null; permalink: string | null; reach: number | null; views: number | null; replies: number | null; shares: number | null; taps_forward: number | null; taps_back: number | null; exits: number | null }> }
   captions?: Array<{ dimension: string; label: string; groups: Array<{ label: string; posts: number; avg_engagement_rate: number | null }> }>
 }
 
@@ -37,6 +38,7 @@ export type CompetitorOverview = { own: { username: string | null; followers_cou
 export type Goal = { id: number; metric: string; metric_label: string; target_value: number; start_value: number | null; current_value: number | null; progress_pct: number | null; start_date: string; deadline: string; days_left: number; daily_pace: number | null; required_daily_pace: number | null; projected_date: string | null; status: 'achieved' | 'missed' | 'no_data' | 'on_track' | 'off_track' | 'in_progress'; note: string | null }
 export type Alert = { id: number; type: string; severity: 'info' | 'success' | 'warning' | 'critical'; title: string; body: string; action_section: string | null; read_at: string | null; created_at: string }
 
+export type DigestSettings = { enabled: boolean; emails: string[]; telegram_chat_id: string | null; email_configured: boolean; telegram_configured: boolean }
 export type CaptionOption = { hook: string; caption: string; hashtags: string[]; cta: string; why: string }
 export type SharedReportLink = { id: number; label: string | null; token_prefix: string; range_days: number; expires_at: string | null; revoked_at: string | null; last_viewed_at: string | null; view_count: number; created_at: string; active: boolean; channel_account?: { id: number; username: string | null } | null }
 export type PublicReport = { label: string | null; account: { username: string | null; display_name: string | null }; period: NonNullable<AnalyticsOverview['period']>; generated_at: string; kpis: Record<string, Kpi>; series: { daily: DailyPoint[] }; formats: FormatRow[]; best_slots: HeatCell[]; top_posts: PostRow[]; recommendations: Recommendation[] }
@@ -100,6 +102,9 @@ export const analyticsApi = {
   createSharedReport: (workspaceId: number, input: { label?: string; range_days: number; expires_in_days?: number }) => request<ApiEnvelope<SharedReportLink & { token: string }>>('/shared-reports', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
   revokeSharedReport: (id: number) => request<{ revoked: boolean }>(`/shared-reports/${id}`, { method: 'DELETE' }),
   publicReport: (token: string) => request<ApiEnvelope<PublicReport>>(`/public/reports/${encodeURIComponent(token)}`),
+  digest: (workspaceId: number) => request<ApiEnvelope<DigestSettings>>(`/digest?${qs({ workspace_id: workspaceId })}`),
+  saveDigest: (workspaceId: number, input: { enabled: boolean; emails: string[]; telegram_chat_id: string | null }) => request<ApiEnvelope<DigestSettings>>('/digest', { method: 'PUT', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
+  testDigest: (workspaceId: number) => request<ApiEnvelope<{ email: boolean | null; telegram: boolean | null }>>('/digest/test', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
   goals: (workspaceId: number) => request<{ data: Goal[]; metrics: Record<string, string> }>(`/goals?${qs({ workspace_id: workspaceId })}`),
   addGoal: (workspaceId: number, input: { metric: string; target_value: number; deadline: string; note?: string }) => request<ApiEnvelope<Goal>>('/goals', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
   removeGoal: (id: number) => request<{ deleted: boolean }>(`/goals/${id}`, { method: 'DELETE' }),

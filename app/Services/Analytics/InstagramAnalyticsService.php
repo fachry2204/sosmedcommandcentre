@@ -6,6 +6,7 @@ use App\Models\ChannelAccount;
 use App\Models\InboxItem;
 use App\Models\InstagramAccountSnapshot;
 use App\Models\InstagramMediaMetric;
+use App\Models\InstagramStoryMetric;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -70,6 +71,7 @@ final class InstagramAnalyticsService
             'heatmap' => $heatmap,
             'hashtags' => $hashtags,
             'captions' => $captions,
+            'stories' => $this->stories($account, $since, $until),
             'top_posts' => $ranked->take(5)->values()->all(),
             'bottom_posts' => $ranked->count() >= 6 ? $ranked->reverse()->take(3)->values()->all() : [],
             'posts' => $posts->sortByDesc('posted_at')->values()->all(),
@@ -288,6 +290,33 @@ final class InstagramAnalyticsService
         return $result;
     }
 
+    /** @return array<string,mixed> */
+    private function stories(ChannelAccount $account, CarbonImmutable $since, CarbonImmutable $until): array
+    {
+        $items = InstagramStoryMetric::query()->where('channel_account_id', $account->id)
+            ->whereBetween('posted_at', [$since, $until])->orderByDesc('posted_at')->get();
+        $avg = fn (string $f) => ($v = $items->pluck($f)->filter(fn ($x) => $x !== null))->isEmpty() ? null : round($v->avg(), 1);
+        $sum = fn (string $f) => ($v = $items->pluck($f)->filter(fn ($x) => $x !== null))->isEmpty() ? null : (int) $v->sum();
+        $views = $sum('views');
+        $rate = fn (?int $part) => $part !== null && $views ? round($part / $views * 100, 2) : null;
+
+        return [
+            'count' => $items->count(),
+            'per_day' => $items->isEmpty() ? null : round($items->count() / max(1, $since->diffInDays($until) + 1), 2),
+            'avg_reach' => $avg('reach'),
+            'avg_views' => $avg('views'),
+            'avg_replies' => $avg('replies'),
+            'exit_rate' => $rate($sum('exits')),
+            'tap_forward_rate' => $rate($sum('taps_forward')),
+            'tap_back_rate' => $rate($sum('taps_back')),
+            'items' => $items->take(20)->map(fn (InstagramStoryMetric $s) => [
+                'media_id' => $s->media_id, 'posted_at' => $s->posted_at?->toIso8601String(), 'thumbnail_url' => $s->thumbnail_url, 'permalink' => $s->permalink,
+                'reach' => $s->reach, 'views' => $s->views, 'replies' => $s->replies, 'shares' => $s->shares,
+                'taps_forward' => $s->taps_forward, 'taps_back' => $s->taps_back, 'exits' => $s->exits,
+            ])->values()->all(),
+        ];
+    }
+
     private function inbox(ChannelAccount $account, CarbonImmutable $since, CarbonImmutable $until): array
     {
         $items = InboxItem::query()->where('channel_account_id', $account->id)
@@ -384,6 +413,15 @@ final class InstagramAnalyticsService
                     'detail' => sprintf('Konten "%s" rata-rata ER %s%% vs "%s" %s%% (%d vs %d konten). Uji pola ini secara konsisten 2 minggu ke depan.',
                         $best['label'], $this->num($best['avg_engagement_rate']), $worst['label'], $this->num($worst['avg_engagement_rate']), $best['posts'], $worst['posts'])];
             }
+        }
+
+        $stories = $a['stories'];
+        if ($stories['count'] >= 5 && $stories['exit_rate'] !== null && $stories['exit_rate'] >= 15) {
+            $recs[] = ['type' => 'stories', 'priority' => 'medium', 'title' => 'Banyak penonton keluar dari Stories',
+                'detail' => sprintf('%s%% tayangan Stories berakhir dengan keluar. Buat frame pertama lebih kuat, kurangi jumlah frame berturut-turut, dan pakai stiker interaktif (poll, kuis, pertanyaan).', $this->num($stories['exit_rate']))];
+        } elseif ($stories['count'] === 0 && $a['data_coverage']['media_in_period'] > 0 && $a['period']['days'] >= 7) {
+            $recs[] = ['type' => 'stories', 'priority' => 'low', 'title' => 'Belum ada Stories tercatat',
+                'detail' => 'Stories menjaga akun tetap muncul di bagian atas feed pengikut. Mulai dengan 1–3 Stories per hari (behind the scene, poll, atau repost konten).'];
         }
 
         $tags = collect($a['hashtags'])->filter(fn ($t) => $t['posts'] >= 2 && $t['avg_engagement_rate'] !== null)->take(3);

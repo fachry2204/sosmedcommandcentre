@@ -80,6 +80,20 @@ final class AnalyticsTest extends TestCase
                 ['name' => 'views', 'total_value' => ['value' => 4200]],
                 ['name' => 'total_interactions', 'total_value' => ['value' => 310]],
             ]]),
+            'graph.facebook.com/*/1784000000000009/stories*' => Http::response(['data' => [[
+                'id' => '17900000000000500', 'media_type' => 'IMAGE', 'timestamp' => now()->subHours(3)->toIso8601String(),
+            ]]]),
+            'graph.facebook.com/*/17900000000000500/insights?*metric=navigation*' => Http::response(['data' => [[
+                'name' => 'navigation', 'total_value' => ['breakdowns' => [['results' => [
+                    ['dimension_values' => ['tap_forward'], 'value' => 40],
+                    ['dimension_values' => ['tap_exit'], 'value' => 12],
+                ]]]],
+            ]]]),
+            'graph.facebook.com/*/17900000000000500/insights*' => Http::response(['data' => [
+                ['name' => 'reach', 'values' => [['value' => 300]]],
+                ['name' => 'views', 'values' => [['value' => 350]]],
+                ['name' => 'replies', 'values' => [['value' => 4]]],
+            ]]),
             'graph.facebook.com/*/1784000000000009/media*' => Http::response(['data' => [[
                 'id' => '17890000000000100', 'caption' => 'Halo #konser', 'media_type' => 'VIDEO', 'media_product_type' => 'REELS',
                 'timestamp' => '2026-11-20T12:00:00+0000', 'like_count' => 120, 'comments_count' => 8,
@@ -106,6 +120,11 @@ final class AnalyticsTest extends TestCase
         // Stored in app timezone so the instant is preserved (12:00 UTC = 19:00 WIB).
         $posted = InstagramMediaMetric::where('media_id', '17890000000000100')->first()->posted_at;
         $this->assertSame('2026-11-20T12:00:00+00:00', $posted->utc()->toIso8601String());
+        $this->assertDatabaseHas('instagram_story_metrics', ['media_id' => '17900000000000500', 'reach' => 300, 'views' => 350, 'replies' => 4, 'taps_forward' => 40, 'exits' => 12]);
+
+        $stories = $this->actingAs($user)->getJson('/api/v1/analytics/instagram/overview?workspace_id='.$workspace->id)->json('data.stories');
+        $this->assertSame(1, $stories['count']);
+        $this->assertEquals(3.43, $stories['exit_rate']);
     }
 
     public function test_overview_computes_kpis_comparison_formats_and_recommendations(): void

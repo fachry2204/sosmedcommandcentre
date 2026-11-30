@@ -11,6 +11,11 @@ return [
         'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
     ],
 
+    'telegram' => [
+        // Optional: bot token for the weekly digest (server-side only).
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+    ],
+
     'anthropic' => [
         // Server-side only. Used for AI insight summaries; never sent to the browser.
         'api_key' => env('ANTHROPIC_API_KEY'),

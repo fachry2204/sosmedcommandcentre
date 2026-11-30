@@ -186,6 +186,28 @@ watch(() => [props.workspaceId, props.dateRange], () => { void load(); void load
       </article>
     </div>
 
+    <article class="card">
+      <header><h3>Stories</h3><small>Direkam tiap jam selama Stories tayang (Meta hanya menyediakan data 24 jam)</small></header>
+      <template v-if="data.stories?.count">
+        <div class="mini">
+          <div><span>Stories</span><b>{{ data.stories.count }}</b></div>
+          <div><span>Per hari</span><b>{{ fmt(data.stories.per_day) }}</b></div>
+          <div><span>Rata-rata jangkauan</span><b>{{ fmt(data.stories.avg_reach) }}</b></div>
+          <div><span>Rata-rata balasan</span><b>{{ fmt(data.stories.avg_replies) }}</b></div>
+          <div><span>Keluar (exit)</span><b :class="{ warn: (data.stories.exit_rate ?? 0) >= 15 }">{{ fmt(data.stories.exit_rate, '%') }}</b></div>
+          <div><span>Tap maju</span><b>{{ fmt(data.stories.tap_forward_rate, '%') }}</b></div>
+        </div>
+        <div class="story-strip">
+          <a v-for="st in data.stories.items" :key="st.media_id" :href="st.permalink || undefined" target="_blank" rel="noopener noreferrer" class="story">
+            <img v-if="st.thumbnail_url" :src="st.thumbnail_url" alt="" loading="lazy"/><span v-else class="ph">Story</span>
+            <small>{{ fmtDate(st.posted_at) }}</small><small>{{ fmt(st.reach) }} jangkauan · {{ fmt(st.exits) }} keluar</small>
+          </a>
+        </div>
+        <p class="foot">Persentase dihitung terhadap total tayangan Stories. Tap maju tinggi wajar; exit tinggi berarti Stories kurang menahan perhatian.</p>
+      </template>
+      <p v-else class="muted">Belum ada Stories tercatat pada periode ini. Data mulai terkumpul otomatis setiap jam setelah Anda mengunggah Stories.</p>
+    </article>
+
     <article v-if="data.captions?.length" class="card">
       <header><h3>Analisa Caption</h3><small>Engagement rate rata-rata per ciri caption · bandingkan grup dengan ≥3 konten</small></header>
       <div class="caps">
@@ -270,6 +292,7 @@ watch(() => [props.workspaceId, props.dateRange], () => { void load(); void load
 .recs li{padding:11px 12px;border-radius:10px;background:#221a14;border-left:3px solid #6b5440}
 .recs li.high{border-left-color:#ff8b82}.recs li.medium{border-left-color:#f8c77e}
 .recs b{font-size:13px}.recs p{margin:4px 0 0;color:#c9b9a8;font-size:12px;line-height:1.5}
+.story-strip{display:flex;gap:10px;overflow-x:auto;margin-top:12px;padding-bottom:4px}.story{flex:none;width:96px;display:grid;gap:3px;text-decoration:none;color:#c9b9a8}.story img,.story .ph{width:96px;height:150px;border-radius:9px;object-fit:cover;background:#2a2018;display:grid;place-items:center;font-size:11px}.story small{font-size:10px;color:#9c8e80}
 .caps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 .cap{display:grid;gap:7px;padding:12px;border-radius:10px;background:#221a14;border:1px solid #3a2c20}.cap>b{font-size:12px;color:#ffb06b}
 .cap-row{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr auto;gap:8px;align-items:center;font-size:12px}.cap-row em{font-style:normal;color:#9c8e80}

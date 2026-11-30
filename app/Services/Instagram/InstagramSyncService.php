@@ -5,6 +5,7 @@ namespace App\Services\Instagram;
 use App\Models\ChannelAccount;
 use App\Models\InstagramAccountSnapshot;
 use App\Models\InstagramMediaMetric;
+use App\Models\InstagramStoryMetric;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -106,8 +107,14 @@ final class InstagramSyncService
             $errors['follower_count'] = $this->reason($followers);
         }
 
-        // 4. Recent media with lifetime insights.
+        // 4. Recent media with lifetime insights, plus currently live stories.
         $mediaStored = $this->syncMedia($account, $mediaLimit, $errors);
+        try {
+            $this->syncStories($account, $errors);
+        } catch (\Throwable) {
+            // Stories are optional; never let them abort the daily sync.
+            $errors['stories'] = 'instagram_insights_unavailable';
+        }
 
         $metadata = $account->metadata ?? [];
         $metadata['analytics_sync'] = [
@@ -173,6 +180,70 @@ final class InstagramSyncService
                     'comments_count' => $this->intOrNull($item['comments_count'] ?? null),
                     'metrics_fetched_at' => now(),
                 ], $metrics)
+            );
+        }
+
+        return $items->count();
+    }
+
+    /**
+     * Stories are only available from the API while live (24h), so this runs
+     * hourly as well as during the full sync.
+     *
+     * @param array<string,string> $errors
+     */
+    public function syncStories(ChannelAccount $account, array &$errors = []): int
+    {
+        $list = $this->get($account, '/'.$account->external_account_id.'/stories', [
+            'fields' => 'id,media_type,permalink,thumbnail_url,media_url,timestamp',
+        ]);
+        if (!$list->successful()) {
+            $errors['stories'] = $this->reason($list);
+            return 0;
+        }
+        $items = collect($list->json('data', []))->filter(fn ($i) => is_array($i) && !empty($i['id']))->values();
+        if ($items->isEmpty()) return 0;
+
+        $metrics = ['reach', 'views', 'replies', 'shares', 'total_interactions'];
+        $responses = Http::pool(fn (Pool $pool) => $items->flatMap(fn (array $item) => [
+            $pool->as($item['id'].':m')->acceptJson()->withToken($account->token_ciphertext)->timeout(20)
+                ->get($this->base().'/'.$item['id'].'/insights', ['metric' => implode(',', $metrics)]),
+            $pool->as($item['id'].':n')->acceptJson()->withToken($account->token_ciphertext)->timeout(20)
+                ->get($this->base().'/'.$item['id'].'/insights', ['metric' => 'navigation', 'breakdown' => 'story_navigation_action_type']),
+        ])->all());
+
+        $tz = config('app.timezone', 'UTC');
+        foreach ($items as $item) {
+            $values = [];
+            $m = $responses[$item['id'].':m'] ?? null;
+            if ($m instanceof Response && $m->successful()) {
+                foreach ($m->json('data', []) as $metric) {
+                    if (in_array($metric['name'] ?? null, $metrics, true)) {
+                        $values[$metric['name']] = $this->intOrNull(data_get($metric, 'values.0.value', data_get($metric, 'total_value.value')));
+                    }
+                }
+            }
+            $n = $responses[$item['id'].':n'] ?? null;
+            if ($n instanceof Response && $n->successful()) {
+                $map = ['tap_forward' => 'taps_forward', 'tap_back' => 'taps_back', 'tap_exit' => 'exits', 'swipe_forward' => 'swipe_forward'];
+                foreach ((array) $n->json('data.0.total_value.breakdowns.0.results', []) as $row) {
+                    $key = $map[$row['dimension_values'][0] ?? ''] ?? null;
+                    if ($key) $values[$key] = $this->intOrNull($row['value'] ?? null);
+                }
+            }
+
+            // Keep the last known values when Meta stops returning a metric.
+            $values = array_filter($values, fn ($v) => $v !== null);
+            InstagramStoryMetric::updateOrCreate(
+                ['channel_account_id' => $account->id, 'media_id' => (string) $item['id']],
+                array_merge([
+                    'workspace_id' => $account->workspace_id,
+                    'media_type' => $item['media_type'] ?? null,
+                    'permalink' => $item['permalink'] ?? null,
+                    'thumbnail_url' => $item['thumbnail_url'] ?? (($item['media_type'] ?? '') === 'VIDEO' ? null : ($item['media_url'] ?? null)),
+                    'posted_at' => isset($item['timestamp']) ? CarbonImmutable::parse($item['timestamp'])->setTimezone($tz) : null,
+                    'metrics_fetched_at' => now(),
+                ], $values)
             );
         }
 

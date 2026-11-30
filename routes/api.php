@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\GoalController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CompetitorController;
 use App\Http\Controllers\Api\V1\ChannelAccountController;
+use App\Http\Controllers\Api\V1\DigestController;
 use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
@@ -58,6 +59,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/analytics/instagram/audience-voice', [AnalyticsController::class, 'audienceVoice'])->middleware('throttle:5,1');
         Route::post('/ai/captions', [AiAssistController::class, 'captions'])->middleware('throttle:10,1');
         Route::post('/inbox/{item}/suggest-reply', [AiAssistController::class, 'suggestReply'])->middleware('throttle:20,1');
+        Route::get('/digest', [DigestController::class, 'show']);
+        Route::put('/digest', [DigestController::class, 'update']);
+        Route::post('/digest/test', [DigestController::class, 'sendTest'])->middleware('throttle:3,1');
         Route::get('/shared-reports', [SharedReportController::class, 'index']);
         Route::post('/shared-reports', [SharedReportController::class, 'store'])->middleware('throttle:20,1');
         Route::delete('/shared-reports/{report}', [SharedReportController::class, 'revoke']);
