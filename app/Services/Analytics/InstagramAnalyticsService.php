@@ -48,6 +48,7 @@ final class InstagramAnalyticsService
         $formats = $this->formats($media);
         $heatmap = $this->heatmap($media, $tz);
         $hashtags = $this->hashtags($media);
+        $captions = $this->captions($media);
         $posts = $media->map(fn (InstagramMediaMetric $item) => $this->postRow($item))->values();
         $ranked = $posts->filter(fn (array $post) => $post['engagement_rate'] !== null)->sortByDesc('engagement_rate')->values();
         $inbox = $this->inbox($account, $since, $until);
@@ -68,6 +69,7 @@ final class InstagramAnalyticsService
             'formats' => $formats,
             'heatmap' => $heatmap,
             'hashtags' => $hashtags,
+            'captions' => $captions,
             'top_posts' => $ranked->take(5)->values()->all(),
             'bottom_posts' => $ranked->count() >= 6 ? $ranked->reverse()->take(3)->values()->all() : [],
             'posts' => $posts->sortByDesc('posted_at')->values()->all(),
@@ -252,11 +254,48 @@ final class InstagramAnalyticsService
     }
 
     /** @return array<string,mixed> */
+    /**
+     * Groups posts by caption traits and compares average engagement rate.
+     *
+     * @return list<array{dimension:string,label:string,groups:list<array{label:string,posts:int,avg_engagement_rate:float|null}>}>
+     */
+    private function captions(Collection $media): array
+    {
+        $ctaPattern = '/(komen|comment|tag\s|tulis|share|bagikan|simpan|save|klik|link di bio|link in bio|dm\s|follow|ikuti)/iu';
+        $dimensions = [
+            'length' => ['Panjang caption', function (InstagramMediaMetric $m): string {
+                $len = mb_strlen(trim(preg_replace('/#[\p{L}\p{N}_]+/u', '', (string) $m->caption)));
+                return match (true) { $len === 0 => 'Tanpa caption', $len <= 60 => 'Pendek (≤60 karakter)', $len <= 200 => 'Sedang (61–200)', default => 'Panjang (>200)' };
+            }],
+            'question' => ['Pertanyaan ke audiens', fn (InstagramMediaMetric $m): string => str_contains((string) $m->caption, '?') ? 'Ada pertanyaan' : 'Tanpa pertanyaan'],
+            'cta' => ['Ajakan bertindak (CTA)', fn (InstagramMediaMetric $m): string => preg_match($ctaPattern, (string) $m->caption) ? 'Ada CTA' : 'Tanpa CTA'],
+            'hashtag_count' => ['Jumlah hashtag', function (InstagramMediaMetric $m): string {
+                $n = preg_match_all('/#[\p{L}\p{N}_]{2,}/u', (string) $m->caption);
+                return match (true) { $n === 0 => '0', $n <= 5 => '1–5', $n <= 15 => '6–15', default => '>15' };
+            }],
+            'emoji' => ['Emoji', fn (InstagramMediaMetric $m): string => preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', (string) $m->caption) ? 'Pakai emoji' : 'Tanpa emoji'],
+        ];
+
+        $result = [];
+        foreach ($dimensions as $key => [$label, $classify]) {
+            $groups = $media->groupBy(fn ($m) => $classify($m))->map(function (Collection $items, string $group) {
+                $rates = $items->map(fn ($m) => $this->engagementRate($m))->filter(fn ($v) => $v !== null);
+                return ['label' => $group, 'posts' => $items->count(), 'avg_engagement_rate' => $rates->isEmpty() ? null : round($rates->avg(), 2)];
+            })->sortByDesc(fn ($g) => $g['avg_engagement_rate'] ?? -1)->values()->all();
+            if (count($groups) >= 2) $result[] = ['dimension' => $key, 'label' => $label, 'groups' => $groups];
+        }
+
+        return $result;
+    }
+
     private function inbox(ChannelAccount $account, CarbonImmutable $since, CarbonImmutable $until): array
     {
         $items = InboxItem::query()->where('channel_account_id', $account->id)
             ->whereBetween('occurred_at', [$since, $until])
-            ->get(['type', 'status', 'occurred_at', 'replied_at']);
+            ->get(['type', 'status', 'sender_id', 'context', 'occurred_at', 'replied_at'])
+            // Replies sent from the command center are stored as outbound items; they are not interactions received.
+            ->reject(fn ($i) => ($i->context['direction'] ?? 'inbound') === 'outbound' || $i->sender_id === $account->external_account_id)
+            ->values();
         $replied = $items->filter(fn ($i) => $i->replied_at && $i->occurred_at);
         $minutes = $replied->map(fn ($i) => max(0, $i->occurred_at->diffInMinutes($i->replied_at)));
 
@@ -332,6 +371,18 @@ final class InstagramAnalyticsService
             if ($saveRate < 1) {
                 $recs[] = ['type' => 'content', 'priority' => 'low', 'title' => 'Tingkatkan konten yang layak disimpan',
                     'detail' => sprintf('Rasio simpan hanya %s%% dari jangkauan. Tambahkan konten edukatif/tips, checklist, atau carousel informatif agar audiens menyimpan postingan.', $this->num(round($saveRate, 2)))];
+            }
+        }
+
+        foreach ($a['captions'] as $dimension) {
+            $groups = collect($dimension['groups'])->filter(fn ($g) => $g['posts'] >= 3 && $g['avg_engagement_rate'] !== null)->values();
+            if ($groups->count() < 2) continue;
+            $best = $groups->first();
+            $worst = $groups->last();
+            if ($worst['avg_engagement_rate'] > 0 && $best['avg_engagement_rate'] / $worst['avg_engagement_rate'] >= 1.25) {
+                $recs[] = ['type' => 'caption', 'priority' => 'low', 'title' => "Caption: {$dimension['label']} berpengaruh",
+                    'detail' => sprintf('Konten "%s" rata-rata ER %s%% vs "%s" %s%% (%d vs %d konten). Uji pola ini secara konsisten 2 minggu ke depan.',
+                        $best['label'], $this->num($best['avg_engagement_rate']), $worst['label'], $this->num($worst['avg_engagement_rate']), $best['posts'], $worst['posts'])];
             }
         }
 

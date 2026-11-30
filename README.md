@@ -37,7 +37,12 @@ Unified workspace for monitoring and responding to social interactions across su
 - **Kompetitor**: tracks up to 10 public Business/Creator accounts through the official Business Discovery API (followers, average likes/comments, engagement per follower, posting frequency), refreshed daily.
 - **Laporan & Ekspor**: period report with KPI comparison, format performance, top posts and recommendations; download as CSV or print/save as PDF.
 
-API endpoints: `GET /api/v1/analytics/instagram/overview`, `POST /analytics/instagram/sync`, `GET /analytics/instagram/export`, `GET|POST /analytics/instagram/ai-reports|ai-summary`, `GET|POST /competitors`, `POST /competitors/refresh`, `DELETE /competitors/{id}`. All are workspace-scoped (`workspace_id`) and accept `since`/`until` or `all=1`.
+- **Target KPI** (Dashboard): targets for followers, engagement rate, posts per week or 30-day reach, with progress, current vs required daily pace and projected completion date.
+- **Notifikasi otomatis** (bell icon): alerts for reach drops, follower loss, viral posts, DMs close to Meta's 24-hour reply window, unanswered backlog, expiring tokens, sync permission problems and goals at risk. Generated hourly by `analytics:generate-alerts` (no Meta API calls) and after every sync; each alert is created only once.
+- **Analisa caption**: engagement rate by caption length, questions, call-to-action, hashtag count and emoji.
+- **Suara Audiens** (AI): sentiment, recurring topics and questions, complaints and content ideas from public comments in the period. DMs are never sent and usernames are removed.
+
+API endpoints: `GET /api/v1/analytics/instagram/overview`, `POST /analytics/instagram/sync`, `GET /analytics/instagram/export`, `GET|POST /analytics/instagram/ai-reports|ai-summary|audience-voice`, `GET|POST|DELETE /goals`, `GET /alerts`, `POST /alerts/read`, `GET|POST /competitors`, `POST /competitors/refresh`, `DELETE /competitors/{id}`. All are workspace-scoped (`workspace_id`) and accept `since`/`until` or `all=1`.
 
 ## Data integrity and limitations
 

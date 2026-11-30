@@ -226,4 +226,106 @@ final class AnalyticsTest extends TestCase
         $this->actingAs($user)->postJson('/api/v1/competitors', ['workspace_id' => $workspace->id, 'username' => 'bad name!'])
             ->assertUnprocessable();
     }
+
+    public function test_goal_progress_and_projection_for_followers(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $this->seedHistory($workspace, $account); // 10.000 followers, +10/day
+
+        $this->actingAs($user)->postJson('/api/v1/goals', [
+            'workspace_id' => $workspace->id, 'metric' => 'followers', 'target_value' => 10100,
+            'deadline' => now()->addDays(30)->toDateString(),
+        ])->assertCreated()
+            ->assertJsonPath('data.current_value', 10000)
+            ->assertJsonPath('data.status', 'on_track')
+            ->assertJsonPath('data.projected_date', CarbonImmutable::now(config('app.timezone'))->startOfDay()->addDays(10)->toDateString());
+
+        $this->actingAs($user)->postJson('/api/v1/goals', [
+            'workspace_id' => $workspace->id, 'metric' => 'followers', 'target_value' => 20000,
+            'deadline' => now()->addDays(30)->toDateString(),
+        ])->assertCreated()->assertJsonPath('data.status', 'off_track');
+
+        $this->actingAs($user)->getJson('/api/v1/goals?workspace_id='.$workspace->id)->assertOk()->assertJsonCount(2, 'data');
+        $this->actingAs($user)->postJson('/api/v1/goals', ['workspace_id' => $workspace->id, 'metric' => 'bogus', 'target_value' => 1, 'deadline' => now()->addDay()->toDateString()])
+            ->assertUnprocessable();
+    }
+
+    public function test_alerts_are_generated_once_and_can_be_marked_read(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $this->seedHistory($workspace, $account);
+        $yesterday = CarbonImmutable::now(config('app.timezone'))->subDay()->toDateString();
+        InstagramAccountSnapshot::where('channel_account_id', $account->id)->where('snapshot_date', $yesterday)->update(['reach' => 100, 'new_followers' => -25]);
+        \App\Models\InboxItem::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => 'dm', 'provider_item_id' => 'dm-old',
+            'sender_id' => 'fan-9', 'body' => 'Halo', 'status' => 'unanswered', 'occurred_at' => now()->subHours(20)]);
+        $account->forceFill(['token_expires_at' => now()->addDays(3)])->save();
+
+        $this->artisan('analytics:generate-alerts')->assertSuccessful();
+        $this->artisan('analytics:generate-alerts')->assertSuccessful();
+
+        $response = $this->actingAs($user)->getJson('/api/v1/alerts?workspace_id='.$workspace->id)->assertOk();
+        $types = collect($response->json('data'))->pluck('type');
+        foreach (['reach_drop', 'follower_loss', 'dm_window', 'token_expiring'] as $type) {
+            $this->assertSame(1, $types->filter(fn ($t) => $t === $type)->count(), $type);
+        }
+        $this->assertSame($types->count(), $response->json('unread'));
+
+        $this->actingAs($user)->postJson('/api/v1/alerts/read', ['workspace_id' => $workspace->id])->assertOk();
+        $this->actingAs($user)->getJson('/api/v1/alerts?workspace_id='.$workspace->id)->assertJsonPath('unread', 0);
+    }
+
+    public function test_outbound_replies_are_not_counted_as_received_interactions(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        \App\Models\InboxItem::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => 'comment', 'provider_item_id' => 'in-1',
+            'sender_id' => 'fan', 'body' => 'Keren', 'status' => 'answered', 'occurred_at' => now()->subHour(), 'replied_at' => now()]);
+        \App\Models\InboxItem::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => 'comment', 'provider_item_id' => 'out-1',
+            'sender_id' => $account->external_account_id, 'body' => 'Terima kasih', 'status' => 'answered', 'context' => ['direction' => 'outbound'], 'occurred_at' => now(), 'replied_at' => now()]);
+
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/overview?workspace_id='.$workspace->id)
+            ->assertJsonPath('data.inbox.total', 1)
+            ->assertJsonPath('data.inbox.response_rate', 100);
+    }
+
+    public function test_audience_voice_sends_only_public_comment_text(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        for ($i = 0; $i < 6; $i++) {
+            \App\Models\InboxItem::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => 'comment', 'provider_item_id' => 'c'.$i,
+                'sender_id' => 'fan'.$i, 'sender_username' => 'secret_user_'.$i, 'body' => 'Kapan konser di Medan?', 'context' => ['media_id' => 'm1'], 'status' => 'unanswered', 'occurred_at' => now()->subDays(2)]);
+        }
+        \App\Models\InboxItem::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => 'dm', 'provider_item_id' => 'dm1',
+            'sender_id' => 'fan-dm', 'body' => 'PRIVATE DM CONTENT', 'status' => 'unanswered', 'occurred_at' => now()->subDay()]);
+
+        $fake = new class extends ClaudeInsightNarrator {
+            public array $comments = [];
+            public function configured(): bool { return true; }
+            public function analyzeAudience(array $comments, string $account): array
+            {
+                $this->comments = $comments;
+                return ['summary' => '## Sentimen Umum\nPositif.', 'model' => 'claude-opus-5-5', 'usage' => []];
+            }
+        };
+        $this->app->instance(ClaudeInsightNarrator::class, $fake);
+
+        $this->actingAs($user)->postJson('/api/v1/analytics/instagram/audience-voice', ['workspace_id' => $workspace->id])
+            ->assertCreated()->assertJsonPath('data.report.kind', 'audience_voice');
+
+        $sent = json_encode($fake->comments);
+        $this->assertCount(6, $fake->comments);
+        $this->assertStringNotContainsString('secret_user', $sent);
+        $this->assertStringNotContainsString('PRIVATE DM', $sent);
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/ai-reports?kind=audience_voice&workspace_id='.$workspace->id)->assertJsonCount(1, 'data');
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/ai-reports?workspace_id='.$workspace->id)->assertJsonCount(0, 'data');
+    }
+
+    public function test_overview_includes_caption_analysis(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $this->seedHistory($workspace, $account);
+
+        $captions = collect($this->actingAs($user)->getJson('/api/v1/analytics/instagram/overview?workspace_id='.$workspace->id)->json('data.captions'));
+        $this->assertFalse($captions->pluck('dimension')->contains('hashtag_count')); // single group is omitted
+        $this->assertNotEmpty($captions->firstWhere('dimension', 'length')['groups']);
+    }
 }

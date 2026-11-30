@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\V1\Concerns\ResolvesInstagramAccount;
 use App\Models\AiInsightReport;
 use App\Models\Competitor;
+use App\Models\InboxItem;
 use App\Services\Ai\ClaudeInsightNarrator;
+use App\Services\Analytics\AlertService;
 use App\Services\Analytics\InstagramAnalyticsService;
 use App\Services\Instagram\InstagramSyncService;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +25,7 @@ final class AnalyticsController
         private readonly InstagramAnalyticsService $analytics,
         private readonly InstagramSyncService $sync,
         private readonly ClaudeInsightNarrator $narrator,
+        private readonly AlertService $alerts,
     ) {}
 
     public function overview(Request $request): JsonResponse
@@ -51,6 +54,7 @@ final class AnalyticsController
         try {
             $hasHistory = DB::table('instagram_account_snapshots')->where('channel_account_id', $account->id)->count() >= 7;
             $result = $this->sync->sync($account, $hasHistory ? 3 : 28);
+            $result['alerts'] = $this->alerts->generate($account->fresh());
         } catch (\Throwable $exception) {
             Log::warning('Instagram analytics manual sync failed', ['channel_account_id' => $account->id, 'message' => $exception->getMessage()]);
             return response()->json(['data' => ['ok' => false, 'reason' => 'instagram_insights_unavailable']], 502);
@@ -144,6 +148,7 @@ final class AnalyticsController
             'workspace_id' => $account->workspace_id,
             'channel_account_id' => $account->id,
             'user_id' => $request->user()->id,
+            'kind' => 'summary',
             'period_start' => $analytics['period']['since'],
             'period_end' => $analytics['period']['until'],
             'model' => $result['model'],
@@ -154,14 +159,62 @@ final class AnalyticsController
         return response()->json(['data' => ['available' => true, 'report' => $report]], 201);
     }
 
+    public function audienceVoice(Request $request): JsonResponse
+    {
+        $account = $this->instagramAccount($request);
+        if (!$account) return $this->accountUnavailable(null);
+        if (!$this->narrator->configured()) {
+            return response()->json(['data' => ['available' => false, 'reason' => 'ai_not_configured']], 503);
+        }
+        [$since, $until] = $this->period($request, $account);
+
+        // Public comments only (never DMs), without usernames or sender ids.
+        $formats = DB::table('instagram_media_metrics')->where('channel_account_id', $account->id)
+            ->pluck('media_product_type', 'media_id');
+        $comments = InboxItem::query()->where('channel_account_id', $account->id)->where('type', 'comment')
+            ->where('sender_id', '!=', $account->external_account_id)
+            ->whereBetween('occurred_at', [$since, $until])->whereNotNull('body')
+            ->latest('occurred_at')->limit(300)->get(['body', 'context'])
+            ->reject(fn ($i) => ($i->context['direction'] ?? 'inbound') === 'outbound')
+            ->map(fn ($i) => ['format' => $formats[$i->context['media_id'] ?? ''] ?? null, 'text' => mb_substr(trim((string) $i->body), 0, 500)])
+            ->filter(fn ($c) => $c['text'] !== '')->values();
+
+        if ($comments->count() < 5) {
+            return response()->json(['data' => ['available' => false, 'reason' => 'not_enough_comments', 'count' => $comments->count()]], 422);
+        }
+
+        try {
+            $result = $this->narrator->analyzeAudience($comments->all(), '@'.$account->username);
+        } catch (\Throwable $exception) {
+            Log::warning('AI audience analysis failed', ['workspace_id' => $account->workspace_id, 'exception' => get_class($exception), 'message' => $exception->getMessage()]);
+            return response()->json(['data' => ['available' => false, 'reason' => $exception->getMessage() === 'ai_refused' ? 'ai_refused' : 'ai_unavailable']], 502);
+        }
+
+        $report = AiInsightReport::create([
+            'workspace_id' => $account->workspace_id,
+            'channel_account_id' => $account->id,
+            'user_id' => $request->user()->id,
+            'kind' => 'audience_voice',
+            'period_start' => $since->toDateString(),
+            'period_end' => $until->toDateString(),
+            'model' => $result['model'],
+            'summary' => $result['summary'],
+            'usage' => $result['usage'] + ['comments' => $comments->count()],
+        ]);
+
+        return response()->json(['data' => ['available' => true, 'report' => $report]], 201);
+    }
+
     public function aiReports(Request $request): JsonResponse
     {
         $account = $this->instagramAccount($request);
         if (!$account) return response()->json(['data' => [], 'ai_configured' => $this->narrator->configured()]);
+        $kind = $request->query('kind', 'summary');
+        abort_unless(in_array($kind, ['summary', 'audience_voice'], true), 422);
 
         return response()->json([
             'data' => AiInsightReport::query()->where('workspace_id', $account->workspace_id)
-                ->where('channel_account_id', $account->id)->latest()->limit(10)->get(),
+                ->where('channel_account_id', $account->id)->where('kind', $kind)->latest()->limit(10)->get(),
             'ai_configured' => $this->narrator->configured(),
         ]);
     }

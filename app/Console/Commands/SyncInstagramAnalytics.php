@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\ChannelAccount;
 use App\Models\Competitor;
+use App\Services\Analytics\AlertService;
 use App\Services\Analytics\CompetitorService;
 use App\Services\Instagram\InstagramSyncService;
 use Illuminate\Console\Command;
@@ -15,7 +16,7 @@ final class SyncInstagramAnalytics extends Command
 
     protected $description = 'Store daily Instagram account, media and competitor snapshots for historical analytics';
 
-    public function handle(InstagramSyncService $sync, CompetitorService $competitors): int
+    public function handle(InstagramSyncService $sync, CompetitorService $competitors, AlertService $alerts): int
     {
         $query = ChannelAccount::query()->where('provider', 'instagram')->where('status', 'connected');
         if ($this->option('account')) $query->whereKey((int) $this->option('account'));
@@ -25,6 +26,8 @@ final class SyncInstagramAnalytics extends Command
             try {
                 $result = $sync->sync($account, (int) $this->option('days'));
                 $this->info(sprintf('Account #%d: %d day(s), %d media, %d gap(s).', $account->id, $result['days'], $result['media'], count($result['errors'])));
+
+                $alerts->generate($account->fresh());
 
                 if (!in_array($account->workspace_id, $refreshedWorkspaces, true)) {
                     foreach (Competitor::query()->where('workspace_id', $account->workspace_id)->get() as $competitor) {

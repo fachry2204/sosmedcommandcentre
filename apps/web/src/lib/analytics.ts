@@ -26,12 +26,16 @@ export type AnalyticsOverview = {
   posts?: PostRow[]
   inbox?: { total: number; comments: number; messages: number; unanswered: number; response_rate: number | null; avg_response_minutes: number | null }
   recommendations?: Recommendation[]
+  captions?: Array<{ dimension: string; label: string; groups: Array<{ label: string; posts: number; avg_engagement_rate: number | null }> }>
 }
 
 export type AiReport = { id: number; period_start: string; period_end: string; model: string; summary: string; created_at: string }
 export type CompetitorSnapshot = { snapshot_date: string; followers_count: number | null; follows_count: number | null; media_count: number | null; avg_likes: number | null; avg_comments: number | null; engagement_rate: number | null; posts_per_week: number | null; recent_media: Array<{ id: string; caption: string | null; likes: number | null; comments: number | null; timestamp: string | null; format: string | null; permalink: string | null }> | null }
 export type Competitor = { id: number; username: string; display_name: string | null; profile_picture_url: string | null; status: string; last_error: string | null; last_synced_at: string | null; latest_snapshot: CompetitorSnapshot | null }
 export type CompetitorOverview = { own: { username: string | null; followers_count: number | null; avg_likes: number | null; avg_comments: number | null; engagement_rate: number | null; posts_per_week: number | null } | null; can_lookup: boolean; limit: number; competitors: Competitor[] }
+
+export type Goal = { id: number; metric: string; metric_label: string; target_value: number; start_value: number | null; current_value: number | null; progress_pct: number | null; start_date: string; deadline: string; days_left: number; daily_pace: number | null; required_daily_pace: number | null; projected_date: string | null; status: 'achieved' | 'missed' | 'no_data' | 'on_track' | 'off_track' | 'in_progress'; note: string | null }
+export type Alert = { id: number; type: string; severity: 'info' | 'success' | 'warning' | 'critical'; title: string; body: string; action_section: string | null; read_at: string | null; created_at: string }
 
 /** Converts the dashboard's range label into API query parameters. */
 export function rangeQuery(range?: string): Record<string, string> {
@@ -67,12 +71,18 @@ export const analyticsApi = {
   },
   invalidate() { overviewCache.clear() },
   sync: (workspaceId: number) => request<ApiEnvelope<{ ok: boolean; days: number; media: number; errors: Record<string, string>; synced_at: string }>>('/analytics/instagram/sync', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
-  aiReports: (workspaceId: number) => request<{ data: AiReport[]; ai_configured: boolean }>(`/analytics/instagram/ai-reports?${qs({ workspace_id: workspaceId })}`),
+  aiReports: (workspaceId: number, kind: 'summary' | 'audience_voice' = 'summary') => request<{ data: AiReport[]; ai_configured: boolean }>(`/analytics/instagram/ai-reports?${qs({ workspace_id: workspaceId, kind })}`),
+  audienceVoice: (workspaceId: number, range?: string) => request<ApiEnvelope<{ available: boolean; report: AiReport }>>('/analytics/instagram/audience-voice', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...rangeQuery(range) }) }),
   aiSummary: (workspaceId: number, range?: string) => request<ApiEnvelope<{ available: boolean; report: AiReport }>>('/analytics/instagram/ai-summary', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...rangeQuery(range) }) }),
   competitors: (workspaceId: number) => request<ApiEnvelope<CompetitorOverview>>(`/competitors?${qs({ workspace_id: workspaceId })}`),
   addCompetitor: (workspaceId: number, username: string) => request<ApiEnvelope<Competitor>>('/competitors', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, username }) }),
   refreshCompetitors: (workspaceId: number) => request<ApiEnvelope<Competitor[]>>('/competitors/refresh', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
   removeCompetitor: (id: number) => request<{ deleted: boolean }>(`/competitors/${id}`, { method: 'DELETE' }),
+  goals: (workspaceId: number) => request<{ data: Goal[]; metrics: Record<string, string> }>(`/goals?${qs({ workspace_id: workspaceId })}`),
+  addGoal: (workspaceId: number, input: { metric: string; target_value: number; deadline: string; note?: string }) => request<ApiEnvelope<Goal>>('/goals', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
+  removeGoal: (id: number) => request<{ deleted: boolean }>(`/goals/${id}`, { method: 'DELETE' }),
+  alerts: (workspaceId: number) => request<{ data: Alert[]; unread: number }>(`/alerts?${qs({ workspace_id: workspaceId })}`),
+  markAlertsRead: (workspaceId: number, ids?: number[]) => request<{ updated: number }>('/alerts/read', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ids }) }),
   async downloadCsv(workspaceId: number, range?: string): Promise<void> {
     const headers = new Headers({ Accept: 'text/csv' })
     const token = getApiToken()
@@ -100,6 +110,7 @@ export const reasonMessages: Record<string, string> = {
   ai_not_configured: 'Ringkasan AI belum aktif. Admin server perlu mengisi ANTHROPIC_API_KEY di file .env.',
   ai_unavailable: 'Layanan AI sedang tidak tersedia. Coba lagi beberapa saat lagi.',
   ai_refused: 'AI tidak dapat membuat ringkasan untuk data ini.',
+  not_enough_comments: 'Minimal 5 komentar publik pada periode ini dibutuhkan. Komentar masuk melalui webhook Instagram.',
 }
 
 export function reasonText(reason?: string | null, fallback = 'Data belum tersedia.'): string {

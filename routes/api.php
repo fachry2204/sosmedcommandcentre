@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
+use App\Http\Controllers\Api\V1\GoalController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CompetitorController;
 use App\Http\Controllers\Api\V1\ChannelAccountController;
@@ -49,6 +51,12 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/analytics/instagram/export', [AnalyticsController::class, 'export']);
         Route::get('/analytics/instagram/ai-reports', [AnalyticsController::class, 'aiReports']);
         Route::post('/analytics/instagram/ai-summary', [AnalyticsController::class, 'aiSummary'])->middleware('throttle:5,1');
+        Route::post('/analytics/instagram/audience-voice', [AnalyticsController::class, 'audienceVoice'])->middleware('throttle:5,1');
+        Route::get('/goals', [GoalController::class, 'index']);
+        Route::post('/goals', [GoalController::class, 'store']);
+        Route::delete('/goals/{goal}', [GoalController::class, 'destroy']);
+        Route::get('/alerts', [AlertController::class, 'index']);
+        Route::post('/alerts/read', [AlertController::class, 'markRead']);
         Route::get('/competitors', [CompetitorController::class, 'index']);
         Route::post('/competitors', [CompetitorController::class, 'store'])->middleware('throttle:20,1');
         Route::post('/competitors/refresh', [CompetitorController::class, 'refresh'])->middleware('throttle:4,1');

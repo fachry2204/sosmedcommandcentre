@@ -13,6 +13,10 @@ const aiLoading = ref(false)
 const aiError = ref('')
 const activeReport = ref<AiReport | null>(null)
 const hoverCell = ref<HeatCell | null>(null)
+const voiceReports = ref<AiReport[]>([])
+const activeVoice = ref<AiReport | null>(null)
+const voiceLoading = ref(false)
+const voiceError = ref('')
 
 const days = [1, 2, 3, 4, 5, 6, 0]
 const dayLabels: Record<number, string> = { 0: 'Min', 1: 'Sen', 2: 'Sel', 3: 'Rab', 4: 'Kam', 5: 'Jum', 6: 'Sab' }
@@ -30,6 +34,8 @@ function cellStyle(c?: HeatCell) {
   // Single-hue sequential scale: light → saturated orange as engagement rises.
   return { background: `color-mix(in oklab, #ff922b ${Math.round(18 + t * 82)}%, #2a2018)` }
 }
+const maxCapRate = computed(() => Math.max(0, ...(data.value?.captions ?? []).flatMap(c => c.groups.map(g => g.avg_engagement_rate ?? 0))))
+const capWidth = (v: number | null) => v && maxCapRate.value ? `${(v / maxCapRate.value) * 100}%` : '0'
 const usesRate = computed(() => (data.value?.heatmap?.cells ?? []).some(c => c.avg_engagement_rate !== null))
 
 async function load(force = false) {
@@ -43,6 +49,18 @@ async function loadReports() {
   if (!props.workspaceId) return
   try { const r = await analyticsApi.aiReports(props.workspaceId); reports.value = r.data; aiConfigured.value = r.ai_configured; activeReport.value = r.data[0] ?? null }
   catch { reports.value = [] }
+}
+async function loadVoice() {
+  if (!props.workspaceId) return
+  try { const r = await analyticsApi.aiReports(props.workspaceId, 'audience_voice'); voiceReports.value = r.data; activeVoice.value = r.data[0] ?? null }
+  catch { voiceReports.value = [] }
+}
+async function analyzeVoice() {
+  if (!props.workspaceId) return
+  voiceLoading.value = true; voiceError.value = ''
+  try { const r = await analyticsApi.audienceVoice(props.workspaceId, props.dateRange); voiceReports.value = [r.data.report, ...voiceReports.value].slice(0, 10); activeVoice.value = r.data.report }
+  catch (cause) { voiceError.value = reasonText(errorReason(cause), cause instanceof Error ? cause.message : 'Gagal menganalisa komentar.') }
+  finally { voiceLoading.value = false }
 }
 async function generate() {
   if (!props.workspaceId) return
@@ -76,7 +94,7 @@ const fmtDate = (iso: string | null) => iso ? new Date(iso).toLocaleString('id-I
 const onSynced = () => void load(true)
 onMounted(() => window.addEventListener('analytics-synced', onSynced))
 onUnmounted(() => window.removeEventListener('analytics-synced', onSynced))
-watch(() => [props.workspaceId, props.dateRange], () => { void load(); void loadReports() }, { immediate: true })
+watch(() => [props.workspaceId, props.dateRange], () => { void load(); void loadReports(); void loadVoice() }, { immediate: true })
 </script>
 
 <template>
@@ -99,6 +117,20 @@ watch(() => [props.workspaceId, props.dateRange], () => { void load(); void load
       <!-- eslint-disable-next-line vue/no-v-html -- content is escaped by renderMarkdown -->
       <div v-if="activeReport" class="md" v-html="renderMarkdown(activeReport.summary)"></div>
       <p v-else-if="aiConfigured" class="muted">Belum ada ringkasan untuk akun ini. Klik “Buat ringkasan AI”.</p>
+    </article>
+
+    <article class="card ai">
+      <header>
+        <div><span class="eyebrow">SUARA AUDIENS · CLAUDE</span><h3>Apa yang Dibicarakan Audiens</h3><p>Sentimen, topik, pertanyaan yang sering muncul, keluhan, dan ide konten dari komentar publik periode ini. DM tidak pernah dikirim, dan nama pengguna dihapus.</p></div>
+        <button class="primary" :disabled="voiceLoading || !aiConfigured" @click="analyzeVoice">{{ voiceLoading ? 'Membaca komentar…' : '✦ Analisa komentar' }}</button>
+      </header>
+      <p v-if="voiceError" class="note error">{{ voiceError }}</p>
+      <div v-if="voiceReports.length" class="ai-history">
+        <button v-for="r in voiceReports" :key="r.id" :class="{ on: activeVoice?.id===r.id }" @click="activeVoice=r">{{ r.period_start }} – {{ r.period_end }} · {{ fmtDate(r.created_at) }}</button>
+      </div>
+      <!-- eslint-disable-next-line vue/no-v-html -- content is escaped by renderMarkdown -->
+      <div v-if="activeVoice" class="md" v-html="renderMarkdown(activeVoice.summary)"></div>
+      <p v-else-if="aiConfigured" class="muted">Belum ada analisa komentar. Dibutuhkan minimal 5 komentar publik pada periode ini.</p>
     </article>
 
     <div class="grid2">
@@ -153,6 +185,20 @@ watch(() => [props.workspaceId, props.dateRange], () => { void load(); void load
         <p v-else class="muted">Dibutuhkan minimal 6 konten dengan data jangkauan.</p>
       </article>
     </div>
+
+    <article v-if="data.captions?.length" class="card">
+      <header><h3>Analisa Caption</h3><small>Engagement rate rata-rata per ciri caption · bandingkan grup dengan ≥3 konten</small></header>
+      <div class="caps">
+        <div v-for="c in data.captions" :key="c.dimension" class="cap">
+          <b>{{ c.label }}</b>
+          <div v-for="g in c.groups" :key="g.label" class="cap-row">
+            <span>{{ g.label }} <em>({{ g.posts }})</em></span>
+            <span class="cap-bar"><i :style="{ width: capWidth(g.avg_engagement_rate) }"></i></span>
+            <span class="cap-val">{{ fmt(g.avg_engagement_rate, '%') }}</span>
+          </div>
+        </div>
+      </div>
+    </article>
 
     <div class="grid2">
       <article class="card">
@@ -224,5 +270,10 @@ watch(() => [props.workspaceId, props.dateRange], () => { void load(); void load
 .recs li{padding:11px 12px;border-radius:10px;background:#221a14;border-left:3px solid #6b5440}
 .recs li.high{border-left-color:#ff8b82}.recs li.medium{border-left-color:#f8c77e}
 .recs b{font-size:13px}.recs p{margin:4px 0 0;color:#c9b9a8;font-size:12px;line-height:1.5}
+.caps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.cap{display:grid;gap:7px;padding:12px;border-radius:10px;background:#221a14;border:1px solid #3a2c20}.cap>b{font-size:12px;color:#ffb06b}
+.cap-row{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr auto;gap:8px;align-items:center;font-size:12px}.cap-row em{font-style:normal;color:#9c8e80}
+.cap-bar{height:6px;border-radius:3px;background:#2f251c;overflow:hidden}.cap-bar i{display:block;height:100%;background:#ff922b;border-radius:3px}
+.cap-val{min-width:46px;text-align:right}
 @media (max-width:640px){.row{grid-template-columns:1.2fr .6fr 1fr 1fr .8fr;font-size:11px;padding:9px}.posts li{grid-template-columns:48px 1fr}.posts a{grid-column:2}}
 </style>

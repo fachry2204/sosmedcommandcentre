@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class AiInsightReport extends Model
 {
-    protected $fillable = ['workspace_id', 'channel_account_id', 'user_id', 'period_start', 'period_end', 'model', 'summary', 'usage'];
+    protected $fillable = ['workspace_id', 'channel_account_id', 'user_id', 'kind', 'period_start', 'period_end', 'model', 'summary', 'usage'];
 
     protected function casts(): array
     {
