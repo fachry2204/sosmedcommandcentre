@@ -17,23 +17,29 @@ const error = ref('')
 const diag = ref<Diagnostics | null>(null)
 const open = ref(false)
 
+// Opening the Inbox imports automatically when the last import is older than 10 minutes.
+const AUTO_IMPORT_AFTER_MS = 10 * 60_000
+let autoTried = false
 async function loadDiagnostics() {
   if (!props.workspaceId) { diag.value = null; return }
   try {
     diag.value = (await request<ApiEnvelope<Diagnostics>>(`/inbox/diagnostics?workspace_id=${props.workspaceId}`)).data
+    const connected = diag.value.accounts.filter(a => a.status === 'connected')
+    const stale = connected.some(a => !a.last_backfill || Date.now() - new Date(a.last_backfill.ran_at).getTime() > AUTO_IMPORT_AFTER_MS)
+    if (!autoTried && connected.length && stale) { autoTried = true; void importNow(true) }
     // Open the checklist automatically when something needs attention.
     open.value = !!diag.value && (diag.value.accounts.every(a => a.inbox_items === 0) || !diag.value.webhook_configured)
   } catch { diag.value = null }
 }
-async function importNow() {
-  if (!props.workspaceId) return
-  busy.value = true; message.value = ''; error.value = ''
+async function importNow(silent = false) {
+  if (!props.workspaceId || busy.value) return
+  busy.value = true; if (!silent) { message.value = ''; error.value = '' }
   try {
     const r = (await request<ApiEnvelope<{ comments: number; messages: number; errors: Record<string, string> }>>('/inbox/backfill', { method: 'POST', body: JSON.stringify({ workspace_id: props.workspaceId }) })).data
     const gaps = Object.entries(r.errors).map(([k, v]) => `${k === 'messages' ? 'DM' : 'komentar'}: ${reasonText(v)}`)
-    message.value = `${r.comments} komentar dan ${r.messages} DM baru diambil.` + (gaps.length ? ' Sebagian gagal — ' + gaps.join(' · ') : '')
-    emit('imported')
-  } catch (cause) { error.value = reasonText(errorReason(cause), cause instanceof Error ? cause.message : 'Gagal mengambil data dari Instagram.') }
+    if (!silent || r.comments || r.messages) message.value = `${r.comments} komentar dan ${r.messages} DM baru diambil${silent ? ' otomatis' : ''}.` + (gaps.length ? ' Sebagian gagal — ' + gaps.join(' · ') : '')
+    if (r.comments || r.messages || !silent) emit('imported')
+  } catch (cause) { if (!silent) error.value = reasonText(errorReason(cause), cause instanceof Error ? cause.message : 'Gagal mengambil data dari Instagram.') }
   finally { busy.value = false; void loadDiagnostics() }
 }
 const when = (iso: string | null) => iso ? new Date(iso.replace(' ', 'T')).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'belum pernah'
@@ -43,12 +49,13 @@ watch(() => props.workspaceId, () => void loadDiagnostics(), { immediate: true }
 <template>
 <section class="isb">
   <div class="row">
-    <button class="primary" :disabled="busy || !workspaceId" @click="importNow">{{ busy ? 'Mengambil dari Instagram…' : '↓ Ambil komentar & DM yang ada' }}</button>
+    <button class="primary" :disabled="busy || !workspaceId" @click="importNow()">{{ busy ? 'Menyinkronkan dengan Instagram…' : '↻ Sinkronkan sekarang' }}</button>
+    <small class="auto">Otomatis: real-time via webhook + sinkron tiap 15 menit.</small>
     <button class="link" @click="open=!open">{{ open ? 'Tutup pemeriksaan' : 'Inbox kosong? Periksa koneksi' }}</button>
   </div>
   <p v-if="message" class="ok">{{ message }}</p><p v-if="error" class="err">{{ error }}</p>
   <div v-if="open && diag" class="diag">
-    <p class="intro">Komentar & DM <b>baru</b> masuk otomatis lewat webhook Meta. Yang sudah ada sebelumnya diambil dengan tombol di atas (dan otomatis tiap 6 jam).</p>
+    <p class="intro">Komentar & DM <b>baru</b> masuk otomatis lewat webhook Meta. Selain itu sistem menyinkronkan otomatis setiap 15 menit dan saat Inbox dibuka, sehingga komentar/DM lama dan yang terlewat juga masuk.</p>
     <ul>
       <li :class="diag.webhook_configured ? 'ok' : 'bad'">{{ diag.webhook_configured ? '✓' : '✗' }} Webhook dikonfigurasi di server (META_WEBHOOK_VERIFY_TOKEN & META_APP_SECRET)</li>
       <li class="info">Callback URL di Meta App Dashboard → Webhooks → Instagram: <code>{{ diag.webhook_url }}</code>, subscribe field <code>comments</code> dan <code>messages</code>.</li>
@@ -75,6 +82,7 @@ watch(() => props.workspaceId, () => void loadDiagnostics(), { immediate: true }
 button{font:inherit;cursor:pointer;font-size:12px;border-radius:8px}
 .primary{background:#ff922b;border:0;color:#21150b;font-weight:800;padding:9px 13px}.primary:disabled{opacity:.6}
 .link{background:none;border:0;color:#8fb8ff;padding:0}
+.auto{color:#8796a8;font-size:11px}
 .ok{color:#8be3b0}.err,.bad{color:#ffb3ad}.info{color:#b9c6d6}
 p{margin:0;font-size:12px}
 .diag{display:grid;gap:10px;padding-top:6px;border-top:1px solid #23303d}

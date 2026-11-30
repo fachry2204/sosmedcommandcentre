@@ -112,4 +112,16 @@ final class InboxBackfillTest extends TestCase
         $outsider = User::create(['name' => 'X', 'email' => 'x@example.test', 'password' => 'StrongPassword!2026']);
         $this->actingAs($outsider)->getJson('/api/v1/inbox/diagnostics?workspace_id='.$workspace->id)->assertForbidden();
     }
+
+    public function test_scheduled_command_imports_without_button(): void
+    {
+        [, , $account] = $this->setUpAccount();
+        $this->fakeGraph();
+
+        $this->artisan('instagram:sync-inbox')->assertSuccessful();
+
+        $this->assertSame(6, InboxItem::where('channel_account_id', $account->id)->count());
+        $this->assertNotNull($account->fresh()->metadata['inbox_backfill']['ran_at'] ?? null);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'ig-biz/media') && str_contains(urldecode($request->url()), 'limit=10'));
+    }
 }
