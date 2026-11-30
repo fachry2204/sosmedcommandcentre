@@ -66,10 +66,11 @@ const rangeDateLabel=computed(()=>{if(range.value==='Tampilkan Semua')return 'Se
 function chooseRange(label:string){range.value=label;showRange.value=false;showCustomRange.value=false}
 function applyCustomRange(){if(customFrom.value&&customTo.value&&customFrom.value<=customTo.value){range.value='custom:'+customFrom.value+':'+customTo.value;showRange.value=false;showCustomRange.value=false}}
 
-const unreadInboxCount=ref(0)
+const awaitingCommentCount=ref(0), awaitingDmCount=ref(0)
 const navItems=computed(()=>[
  {label:'Dashboard',icon:LayoutDashboard},
- {label:'Inbox',icon:Inbox,...(unreadInboxCount.value>0?{badge:String(unreadInboxCount.value)}:{})},
+ {label:'Komentar',icon:MessageCircle,...(awaitingCommentCount.value>0?{badge:String(awaitingCommentCount.value)}:{})},
+ {label:'Pesan DM',icon:Send,...(awaitingDmCount.value>0?{badge:String(awaitingDmCount.value)}:{})},
  {label:'Analisa Akun',icon:ChartNoAxesColumnIncreasing},
  {label:'Insight & AI',icon:Sparkles},
  {label:'Konten & Performa',icon:GalleryVerticalEnd},
@@ -82,16 +83,16 @@ const navItems=computed(()=>[
 ])
 async function refreshInboxBadge(){
  const workspaceId=selectedWorkspaceId.value
- if(!workspaceId){unreadInboxCount.value=0;return}
+ if(!workspaceId){awaitingCommentCount.value=0;awaitingDmCount.value=0;return}
  try{
   const result=await commandCenterApi.inboxStats(workspaceId)
-  if(selectedWorkspaceId.value===workspaceId) unreadInboxCount.value=Math.max(0,Number(result.data.summary.unread)||0)
+  if(selectedWorkspaceId.value===workspaceId){awaitingCommentCount.value=Math.max(0,Number(result.data.summary.awaiting_reply_comments)||0);awaitingDmCount.value=Math.max(0,Number(result.data.summary.awaiting_reply_dms)||0)}
  }catch{
   // Keep the last successful count; never replace a failed live request with demo data.
  }
 }
 function openSection(label:string){activeNav.value=label;const slug=label==='Dashboard'?'dashboard':label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan');if(window.location.hash!=='#'+slug)window.location.hash=slug}
-function syncHash(){const slug=window.location.hash.slice(1);const match=navItems.value.find(x=>(x.label==='Dashboard'?'dashboard':x.label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan'))===slug);if(match)activeNav.value=match.label}
+function syncHash(){const slug=window.location.hash.slice(1);const match=navItems.value.find(x=>(x.label==='Dashboard'?'dashboard':x.label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan'))===(slug==='inbox'?'komentar':slug));if(match)activeNav.value=match.label}
 function refreshDashboard(){lastRefresh.value=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});window.dispatchEvent(new CustomEvent('dashboard-refresh'))}
 watch(selectedWorkspaceId,()=>{void refreshInboxBadge()},{immediate:true})
 onMounted(()=>{
