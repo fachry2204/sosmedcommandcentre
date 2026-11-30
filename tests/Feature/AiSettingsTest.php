@@ -114,4 +114,26 @@ final class AiSettingsTest extends TestCase
         $this->assertSame('STRING', $schema['properties']['a']['items']['properties']['b']['type']);
         $this->assertArrayNotHasKey('additionalProperties', $schema['properties']['a']['items']);
     }
+
+    public function test_gemini_models_are_listed_from_google_for_the_key(): void
+    {
+        [$owner, $workspace, $member] = $this->setUpWorkspace();
+        Http::fake(['generativelanguage.googleapis.com/v1beta/models*' => Http::response(['models' => [
+            ['name' => 'models/gemini-fast', 'displayName' => 'Gemini Fast', 'supportedGenerationMethods' => ['generateContent', 'countTokens']],
+            ['name' => 'models/gemini-pro', 'displayName' => 'Gemini Pro', 'supportedGenerationMethods' => ['generateContent']],
+            ['name' => 'models/text-embedding-x', 'displayName' => 'Embedding', 'supportedGenerationMethods' => ['embedContent']],
+            ['name' => 'models/gemini-embedding-x', 'displayName' => 'Gemini Embedding', 'supportedGenerationMethods' => ['embedContent']],
+        ]])]);
+
+        // Before saving: uses the key typed in the form.
+        $this->actingAs($owner)->postJson('/api/v1/ai-settings/models', ['workspace_id' => $workspace->id, 'api_key' => self::GEMINI_KEY])
+            ->assertOk()->assertJsonCount(2, 'data.models')
+            ->assertJsonPath('data.models.0.id', 'gemini-fast')
+            ->assertJsonPath('data.models.1.name', 'Gemini Pro');
+        Http::assertSent(fn ($request) => $request->hasHeader('x-goog-api-key', self::GEMINI_KEY) && !str_contains($request->url(), self::GEMINI_KEY));
+
+        $this->actingAs($member)->postJson('/api/v1/ai-settings/models', ['workspace_id' => $workspace->id, 'api_key' => self::GEMINI_KEY])->assertForbidden();
+        $this->actingAs($owner)->postJson('/api/v1/ai-settings/models', ['workspace_id' => $workspace->id])
+            ->assertStatus(422)->assertJsonPath('data.reason', 'ai_not_configured');
+    }
 }

@@ -11,6 +11,11 @@ const provider = ref<'claude' | 'gemini'>('claude')
 const model = ref('claude-opus-5-5')
 const apiKey = ref('')
 const busy = ref(false)
+// Gemini models offered by Google for this key (free tier included).
+const geminiModels = ref<Array<{ id: string; name: string; description: string | null }>>([])
+const modelsLoading = ref(false)
+const modelsError = ref('')
+const manualModel = ref(false)
 const message = ref('')
 const error = ref('')
 
@@ -32,11 +37,28 @@ async function load() {
   try {
     s.value = (await request<ApiEnvelope<AiSettings>>(`/ai-settings?workspace_id=${props.workspaceId}`)).data
     provider.value = s.value.provider; model.value = s.value.model || (s.value.provider === 'claude' ? 'claude-opus-5-5' : '')
+    if (s.value.can_manage && s.value.provider === 'gemini' && s.value.has_key) void loadGeminiModels()
   } catch { s.value = null }
 }
 function pickProvider(p: 'claude' | 'gemini') {
   provider.value = p
   model.value = p === 'claude' ? 'claude-opus-5-5' : (s.value?.provider === 'gemini' ? s.value.model : '')
+  if (p === 'gemini' && s.value?.has_key && s.value.provider === 'gemini' && !geminiModels.value.length) void loadGeminiModels()
+}
+async function loadGeminiModels() {
+  if (!props.workspaceId || provider.value !== 'gemini') return
+  if (!apiKey.value.trim() && !(s.value?.has_key && s.value.provider === 'gemini')) { modelsError.value = 'Isi API key Gemini dulu untuk memuat daftar model.'; return }
+  modelsLoading.value = true; modelsError.value = ''
+  try {
+    geminiModels.value = (await request<ApiEnvelope<{ models: Array<{ id: string; name: string; description: string | null }> }>>('/ai-settings/models', { method: 'POST', body: JSON.stringify({ workspace_id: props.workspaceId, api_key: apiKey.value.trim() || undefined }) })).data.models
+    if (!geminiModels.value.length) modelsError.value = 'Tidak ada model teks yang tersedia untuk key ini.'
+    else if (!model.value || !geminiModels.value.some(m => m.id === model.value)) {
+      // Prefer a "flash" model (usually included in the free tier) when nothing valid is selected.
+      if (!model.value) model.value = (geminiModels.value.find(m => /flash/i.test(m.id) && !/lite/i.test(m.id)) ?? geminiModels.value[0]).id
+    }
+    manualModel.value = false
+  } catch (cause) { modelsError.value = reasonText(errorReason(cause), cause instanceof Error ? cause.message : 'Gagal memuat daftar model.') }
+  finally { modelsLoading.value = false }
 }
 async function save(clearKey = false) {
   if (!props.workspaceId) return
@@ -73,8 +95,19 @@ watch(() => props.workspaceId, () => void load(), { immediate: true })
 
     <label>Model
       <select v-if="provider==='claude'" v-model="model"><option v-for="m in s.claude_models" :key="m" :value="m">{{ claudeLabels[m] ?? m }}</option></select>
-      <input v-else v-model="model" maxlength="100" placeholder="Nama model Gemini dari Google AI Studio" autocomplete="off"/>
-      <small v-if="provider==='gemini'">Salin nama model persis seperti di dokumentasi/Google AI Studio (mis. yang berawalan <code>gemini-</code>).</small>
+      <template v-else>
+        <div class="model-row">
+          <select v-if="geminiModels.length && !manualModel" v-model="model" aria-label="Model Gemini">
+            <option v-if="model && !geminiModels.some(m => m.id === model)" :value="model">{{ model }} (tersimpan)</option>
+            <option v-for="m in geminiModels" :key="m.id" :value="m.id">{{ m.name }} — {{ m.id }}</option>
+          </select>
+          <input v-else v-model="model" maxlength="100" placeholder="Klik 'Muat daftar model' atau ketik nama model" autocomplete="off"/>
+          <button type="button" class="ghost" :disabled="modelsLoading" @click="loadGeminiModels">{{ modelsLoading ? 'Memuat…' : (geminiModels.length ? '↻ Muat ulang' : 'Muat daftar model') }}</button>
+        </div>
+        <small v-if="modelsError" class="warn">{{ modelsError }}</small>
+        <small v-else-if="geminiModels.length">Daftar diambil langsung dari Google sesuai API key Anda. Untuk key gratis, model <b>Flash</b> biasanya paling aman dari batas kuota. <a href="#" @click.prevent="manualModel = !manualModel">{{ manualModel ? 'Pilih dari daftar' : 'Ketik manual' }}</a></small>
+        <small v-else>Isi API key di bawah, lalu klik <b>Muat daftar model</b> untuk memilih dari model yang tersedia.</small>
+      </template>
     </label>
 
     <label>API key {{ provider==='gemini' ? 'Gemini' : 'Claude' }}
@@ -105,6 +138,8 @@ header h2{margin:0;font-size:18px}header p{margin:4px 0 0;color:#a99b8d;font-siz
 .providers button{display:grid;gap:3px;text-align:left;padding:13px 14px;border-radius:12px;background:#1b1713;border:1px solid #3a2c20;color:#f7f2ed;font:inherit;cursor:pointer}
 .providers button.on{border-color:#ff922b;background:#21180f}.providers b{font-size:14px}.providers small{color:#9c8e80;font-size:11px}
 label{display:grid;gap:6px;font-size:12px;color:#bba995;max-width:560px}
+.model-row{display:flex;gap:8px}.model-row select,.model-row input{flex:1}
+small a{color:#8fb8ff}
 input,select{background:#120f0d;border:1px solid #4a3626;color:#f7f2ed;padding:10px 12px;border-radius:9px;font:inherit;font-size:13px;min-width:0}
 small{color:#9c8e80;font-size:11px}small.warn{color:#f8c77e}code{font-size:11px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
