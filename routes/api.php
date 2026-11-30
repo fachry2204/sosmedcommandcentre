@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AiAssistController;
+use App\Http\Controllers\Api\V1\AiSettingsController;
 use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\GoalController;
@@ -44,6 +45,8 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('api.v1.workspaces.index');
         Route::post('/workspaces', [WorkspaceController::class, 'store'])->name('api.v1.workspaces.store');
+        Route::patch('/workspaces/{workspace}', [WorkspaceController::class, 'update']);
+        Route::delete('/workspaces/{workspace}', [WorkspaceController::class, 'destroy'])->middleware('throttle:5,1');
         Route::get('/channels', [ChannelAccountController::class, 'index']);
         Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
         Route::get('/instagram/audience', [InstagramAudienceController::class, 'audience']);
@@ -60,6 +63,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/analytics/instagram/ai-reports', [AnalyticsController::class, 'aiReports']);
         Route::post('/analytics/instagram/ai-summary', [AnalyticsController::class, 'aiSummary'])->middleware('throttle:5,1');
         Route::post('/analytics/instagram/audience-voice', [AnalyticsController::class, 'audienceVoice'])->middleware('throttle:5,1');
+        Route::get('/ai-settings', [AiSettingsController::class, 'show']);
+        Route::put('/ai-settings', [AiSettingsController::class, 'update'])->middleware('throttle:10,1');
+        Route::post('/ai-settings/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1');
         Route::post('/ai/captions', [AiAssistController::class, 'captions'])->middleware('throttle:10,1');
         Route::post('/inbox/{item}/suggest-reply', [AiAssistController::class, 'suggestReply'])->middleware('throttle:20,1');
         Route::get('/digest', [DigestController::class, 'show']);

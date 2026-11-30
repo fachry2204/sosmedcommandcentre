@@ -144,7 +144,7 @@ onUnmounted(()=>{
 </template>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center</span><span><i></i> Data live hanya tersedia setelah akun diotorisasi Meta</span><nav class="ig-footer-links" aria-label="Tautan legal"><a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a><a href="/terms" target="_blank" rel="noopener noreferrer">Ketentuan Layanan</a></nav></footer>
 </div>
-<SectionPage v-else :key="'sec-'+contentKey" :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="selectedWorkspaceId=$event"/>
+<SectionPage v-else :key="'sec-'+contentKey" :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="id=>{selectedWorkspaceId=id;instagramConnectRef?.selectWorkspace(id)}" @workspaces-changed="instagramConnectRef?.refresh()"/>
 </main>
 <div v-if="appToast" class="app-toast" :class="appToast.type" role="status" aria-live="polite"><Check v-if="appToast.type==='success'"/><X v-else/><span>{{appToast.message}}</span><button aria-label="Tutup notifikasi" @click="appToast=null"><X :size="15"/></button></div>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" aria-label="Tutup" @click="showAccounts=false"><X/></button><h3>Akun {{platformName}} terhubung</h3><ChannelAccounts :workspace-id="selectedWorkspaceId" @disconnected="loadConnectedInstagramProfile"/><button @click="showAccounts=false;instagramConnectRef?.openDialog()"><Plus :size="18"/><span><b>Hubungkan akun lain</b><small>Login melalui Meta (Instagram Business/Creator)</small></span></button></div></div>

@@ -133,7 +133,8 @@ watch(workspaceId, async (id) => {
 })
 
 function openDialog(): void { open.value = true }
-defineExpose({ openDialog })
+function selectWorkspace(id: number | null) { workspaceId.value = id }
+defineExpose({ openDialog, refresh, selectWorkspace })
 
 onMounted(() => {
   void refresh()

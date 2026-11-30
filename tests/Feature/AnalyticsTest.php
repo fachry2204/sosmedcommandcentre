@@ -9,7 +9,7 @@ use App\Models\InstagramAccountSnapshot;
 use App\Models\InstagramMediaMetric;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Services\Ai\ClaudeInsightNarrator;
+use App\Services\Ai\AiNarrator;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -200,7 +200,7 @@ final class AnalyticsTest extends TestCase
         [$user, $workspace, $account] = $this->setUpAccount();
         $this->seedHistory($workspace, $account);
 
-        $fake = new class extends ClaudeInsightNarrator {
+        $fake = new class extends AiNarrator {
             public ?array $payload = null;
             public function configured(): bool { return true; }
             public function summarize(array $payload): array
@@ -209,7 +209,7 @@ final class AnalyticsTest extends TestCase
                 return ['summary' => "## Ringkasan\nJangkauan turun 50%.", 'model' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 10, 'output_tokens' => 5]];
             }
         };
-        $this->app->instance(ClaudeInsightNarrator::class, $fake);
+        $this->app->instance(AiNarrator::class, $fake);
 
         $this->actingAs($user)->postJson('/api/v1/analytics/instagram/ai-summary', ['workspace_id' => $workspace->id])
             ->assertCreated()
@@ -316,7 +316,7 @@ final class AnalyticsTest extends TestCase
         \App\Models\InboxItem::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => 'dm', 'provider_item_id' => 'dm1',
             'sender_id' => 'fan-dm', 'body' => 'PRIVATE DM CONTENT', 'status' => 'unanswered', 'occurred_at' => now()->subDay()]);
 
-        $fake = new class extends ClaudeInsightNarrator {
+        $fake = new class extends AiNarrator {
             public array $comments = [];
             public function configured(): bool { return true; }
             public function analyzeAudience(array $comments, string $account): array
@@ -325,7 +325,7 @@ final class AnalyticsTest extends TestCase
                 return ['summary' => '## Sentimen Umum\nPositif.', 'model' => 'claude-opus-5-5', 'usage' => []];
             }
         };
-        $this->app->instance(ClaudeInsightNarrator::class, $fake);
+        $this->app->instance(AiNarrator::class, $fake);
 
         $this->actingAs($user)->postJson('/api/v1/analytics/instagram/audience-voice', ['workspace_id' => $workspace->id])
             ->assertCreated()->assertJsonPath('data.report.kind', 'audience_voice');

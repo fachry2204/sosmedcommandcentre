@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\V1\Concerns\ResolvesInstagramAccount;
 use App\Models\InboxItem;
 use App\Models\InstagramMediaMetric;
 use App\Models\ReplyTemplate;
-use App\Services\Ai\ClaudeInsightNarrator;
+use App\Services\Ai\AiNarrator;
 use App\Services\Analytics\InstagramAnalyticsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +19,7 @@ final class AiAssistController
     use ResolvesInstagramAccount;
 
     public function __construct(
-        private readonly ClaudeInsightNarrator $narrator,
+        private readonly AiNarrator $narrator,
         private readonly InstagramAnalyticsService $analytics,
     ) {}
 
@@ -32,7 +32,7 @@ final class AiAssistController
             'tone' => ['nullable', 'string', 'max:60'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
-        if (!$this->narrator->configured()) return $this->unavailable('ai_not_configured', 503);
+        if (!$this->narrator->forWorkspace((int) $request->input('workspace_id'))->configured()) return $this->unavailable('ai_not_configured', 503);
 
         $brief = ['topik' => $data['topic'], 'format' => $data['format'] ?? null, 'nada' => $data['tone'] ?? null, 'catatan' => $data['notes'] ?? null];
         if ($account) {
@@ -59,7 +59,7 @@ final class AiAssistController
     {
         $this->authorizeWorkspace($request, (int) $item->workspace_id);
         abort_if(($item->context['direction'] ?? 'inbound') === 'outbound', 422, 'Saran balasan hanya untuk pesan masuk.');
-        if (!$this->narrator->configured()) return $this->unavailable('ai_not_configured', 503);
+        if (!$this->narrator->forWorkspace((int) $item->workspace_id)->configured()) return $this->unavailable('ai_not_configured', 503);
 
         $context = [
             'jenis' => $item->type === 'dm' ? 'pesan langsung (DM)' : 'komentar publik',
@@ -101,6 +101,6 @@ final class AiAssistController
     private function failed(\Throwable $exception, string $kind): JsonResponse
     {
         Log::warning('AI assist failed', ['kind' => $kind, 'exception' => get_class($exception), 'message' => $exception->getMessage()]);
-        return $this->unavailable($exception->getMessage() === 'ai_refused' ? 'ai_refused' : 'ai_unavailable', 502);
+        return $this->unavailable(str_starts_with($exception->getMessage(), 'ai_') ? $exception->getMessage() : 'ai_unavailable', 502);
     }
 }

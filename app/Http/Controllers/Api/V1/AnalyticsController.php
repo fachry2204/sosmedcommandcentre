@@ -9,7 +9,7 @@ use App\Models\Competitor;
 use App\Models\ContentDraft;
 use App\Models\InstagramMediaMetric;
 use App\Models\InboxItem;
-use App\Services\Ai\ClaudeInsightNarrator;
+use App\Services\Ai\AiNarrator;
 use App\Services\Analytics\AlertService;
 use App\Services\Analytics\InstagramAnalyticsService;
 use App\Services\Instagram\InstagramSyncService;
@@ -27,7 +27,7 @@ final class AnalyticsController
     public function __construct(
         private readonly InstagramAnalyticsService $analytics,
         private readonly InstagramSyncService $sync,
-        private readonly ClaudeInsightNarrator $narrator,
+        private readonly AiNarrator $narrator,
         private readonly AlertService $alerts,
     ) {}
 
@@ -39,7 +39,7 @@ final class AnalyticsController
 
         // Stored analytics stay readable even if the account was disconnected later.
         return response()->json(['data' => array_merge(
-            ['available' => true, 'reason' => null, 'connected' => $account->status === 'connected', 'ai_configured' => $this->narrator->configured()],
+            ['available' => true, 'reason' => null, 'connected' => $account->status === 'connected', 'ai_configured' => $this->narrator->forWorkspace($account->workspace_id)->configured()],
             $this->analytics->build($account, $since, $until),
         )]);
     }
@@ -171,7 +171,7 @@ final class AnalyticsController
     {
         $account = $this->instagramAccount($request);
         if (!$account) return $this->accountUnavailable(null);
-        if (!$this->narrator->configured()) {
+        if (!$this->narrator->forWorkspace($account->workspace_id)->configured()) {
             return response()->json(['data' => ['available' => false, 'reason' => 'ai_not_configured']], 503);
         }
         [$since, $until] = $this->period($request, $account);
@@ -206,7 +206,7 @@ final class AnalyticsController
             $result = $this->narrator->summarize($payload);
         } catch (\Throwable $exception) {
             Log::warning('AI insight summary failed', ['workspace_id' => $account->workspace_id, 'exception' => get_class($exception), 'message' => $exception->getMessage()]);
-            $reason = $exception->getMessage() === 'ai_refused' ? 'ai_refused' : 'ai_unavailable';
+            $reason = str_starts_with($exception->getMessage(), 'ai_') ? $exception->getMessage() : 'ai_unavailable';
             return response()->json(['data' => ['available' => false, 'reason' => $reason]], 502);
         }
 
@@ -229,7 +229,7 @@ final class AnalyticsController
     {
         $account = $this->instagramAccount($request);
         if (!$account) return $this->accountUnavailable(null);
-        if (!$this->narrator->configured()) {
+        if (!$this->narrator->forWorkspace($account->workspace_id)->configured()) {
             return response()->json(['data' => ['available' => false, 'reason' => 'ai_not_configured']], 503);
         }
         [$since, $until] = $this->period($request, $account);
@@ -253,7 +253,7 @@ final class AnalyticsController
             $result = $this->narrator->analyzeAudience($comments->all(), '@'.$account->username);
         } catch (\Throwable $exception) {
             Log::warning('AI audience analysis failed', ['workspace_id' => $account->workspace_id, 'exception' => get_class($exception), 'message' => $exception->getMessage()]);
-            return response()->json(['data' => ['available' => false, 'reason' => $exception->getMessage() === 'ai_refused' ? 'ai_refused' : 'ai_unavailable']], 502);
+            return response()->json(['data' => ['available' => false, 'reason' => str_starts_with($exception->getMessage(), 'ai_') ? $exception->getMessage() : 'ai_unavailable']], 502);
         }
 
         $report = AiInsightReport::create([
@@ -274,14 +274,14 @@ final class AnalyticsController
     public function aiReports(Request $request): JsonResponse
     {
         $account = $this->instagramAccount($request);
-        if (!$account) return response()->json(['data' => [], 'ai_configured' => $this->narrator->configured()]);
+        if (!$account) return response()->json(['data' => [], 'ai_configured' => $this->narrator->forWorkspace((int) $request->query('workspace_id'))->configured()]);
         $kind = $request->query('kind', 'summary');
         abort_unless(in_array($kind, ['summary', 'audience_voice'], true), 422);
 
         return response()->json([
             'data' => AiInsightReport::query()->where('workspace_id', $account->workspace_id)
                 ->where('channel_account_id', $account->id)->where('kind', $kind)->latest()->limit(10)->get(),
-            'ai_configured' => $this->narrator->configured(),
+            'ai_configured' => $this->narrator->forWorkspace($account->workspace_id)->configured(),
         ]);
     }
 }

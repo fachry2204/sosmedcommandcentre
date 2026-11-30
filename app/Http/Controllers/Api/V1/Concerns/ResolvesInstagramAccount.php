@@ -15,6 +15,13 @@ trait ResolvesInstagramAccount
         abort_unless(DB::table('workspace_user')->where('workspace_id', $workspaceId)->where('user_id', $request->user()->id)->exists(), 403);
     }
 
+    protected function authorizeOwner(Request $request, int $workspaceId): void
+    {
+        $role = DB::table('workspace_user')->where('workspace_id', $workspaceId)->where('user_id', $request->user()->id)->value('role');
+        abort_if($role === null, 403);
+        abort_unless($role === 'owner', 403, 'Hanya pemilik workspace yang dapat melakukan tindakan ini.');
+    }
+
     protected function instagramAccount(Request $request): ?ChannelAccount
     {
         $data = $request->validate([
