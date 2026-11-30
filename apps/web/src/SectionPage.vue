@@ -18,6 +18,7 @@ import DigestPanel from './DigestPanel.vue'
 import WorkspaceManager from './WorkspaceManager.vue'
 import AiSettingsPanel from './AiSettingsPanel.vue'
 import ContentCalendar from './ContentCalendar.vue'
+import TrendsPanel from './TrendsPanel.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
 const props=defineProps<{section:string;platform?:string;workspaceId?:number|null;dateRange?:string}>()
@@ -34,8 +35,9 @@ const platformProfile=computed(()=>{
  return profiles[props.platform??'instagram']??profiles.instagram
 })
 const rangeText=computed(()=>{const r=props.dateRange??'7 Hari Terakhir';if(r.startsWith('custom:')){const p=r.split(':');return p[1]+' – '+p[2]}return r})
-const titleMap:Record<string,string>={'Komentar':'Komentar Instagram','Pesan DM':'Pesan Langsung (DM)','Insight & AI':'Insight & Rekomendasi AI','Kompetitor':'Analisa Kompetitor','Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
+const titleMap:Record<string,string>={'Tren':'Tren Konten','Komentar':'Komentar Instagram','Pesan DM':'Pesan Langsung (DM)','Insight & AI':'Insight & Rekomendasi AI','Kompetitor':'Analisa Kompetitor','Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
 const subtitleMap=computed(():Record<string,string>=>({
+ Tren:`Apa yang sedang naik di kompetitor Anda dan hashtag Instagram pilihan Anda.`,
  Komentar:`Balas komentar publik pada postingan ${platformName.value}. Komentar baru masuk otomatis.`,
  'Pesan DM':`Kelola pesan langsung. Balasan hanya bisa dikirim dalam 24 jam setelah pesan terakhir pelanggan.`,
  'Insight & AI':`Temukan format, waktu posting, dan hashtag terbaik, lalu dapatkan ringkasan AI dari data ${platformName.value}.`,
@@ -128,6 +130,7 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 </template>
 <template v-else-if="section==='Audiens'"><InstagramAudiencePanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
 <template v-else-if="section==='Insight & AI'"><InsightPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/></template>
+<template v-else-if="section==='Tren'"><TrendsPanel :workspace-id="workspaceId ?? null"/></template>
 <template v-else-if="section==='Kompetitor'"><CompetitorPanel :workspace-id="workspaceId ?? null"/></template>
 <template v-else-if="section==='Pertumbuhan'"><AnalyticsOverview :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><InstagramGrowthPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
 <template v-else-if="section==='Laporan & Ekspor'"><AnalyticsReportPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><DigestPanel :workspace-id="workspaceId ?? null"/><ShareLinksPanel :workspace-id="workspaceId ?? null"/><ReportPanel :workspace-id="workspaceId ?? null"/></template>
