@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { analyticsApi, errorReason, reasonText, type TrendCompetitors, type TrendTag } from './lib/analytics'
 import { ApiError } from './lib/api'
+import NewsPanel from './NewsPanel.vue'
 
 const props = defineProps<{ workspaceId: number | null }>()
 const comp = ref<TrendCompetitors | null>(null)
@@ -51,6 +52,7 @@ watch(() => props.workspaceId, () => void load(), { immediate: true })
 
 <template>
 <section class="tr">
+  <NewsPanel :workspace-id="workspaceId"/>
   <header>
     <div><span class="eyebrow">TREN · DATA RESMI</span><h2>Tren Konten</h2>
       <p>Apa yang sedang naik di akun-akun kompetitor Anda, dan hashtag Instagram yang Anda pilih. Tren TikTok FYP dan lagu viral tidak tersedia lewat API resmi, jadi tidak ditampilkan.</p></div>
