@@ -52,6 +52,8 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
 
         Route::get('/analytics/instagram/overview', [AnalyticsController::class, 'overview']);
+        Route::get('/analytics/instagram/compare', [AnalyticsController::class, 'compare']);
+        Route::get('/analytics/instagram/calendar', [AnalyticsController::class, 'calendar']);
         Route::post('/analytics/instagram/sync', [AnalyticsController::class, 'sync'])->middleware('throttle:6,1');
         Route::get('/analytics/instagram/export', [AnalyticsController::class, 'export']);
         Route::get('/analytics/instagram/ai-reports', [AnalyticsController::class, 'aiReports']);

@@ -347,4 +347,44 @@ final class AnalyticsTest extends TestCase
         $this->assertFalse($captions->pluck('dimension')->contains('hashtag_count')); // single group is omitted
         $this->assertNotEmpty($captions->firstWhere('dimension', 'length')['groups']);
     }
+
+    public function test_compare_returns_every_account_and_account_id_selects_account(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $this->seedHistory($workspace, $account);
+        $second = ChannelAccount::create(['workspace_id' => $workspace->id, 'provider' => 'instagram', 'external_account_id' => '1784000000000777',
+            'username' => 'second_brand', 'status' => 'connected', 'token_ciphertext' => 'test-token']);
+        InstagramAccountSnapshot::create(['workspace_id' => $workspace->id, 'channel_account_id' => $second->id, 'snapshot_date' => now(config('app.timezone'))->toDateString(), 'followers_count' => 777]);
+
+        $rows = collect($this->actingAs($user)->getJson('/api/v1/analytics/instagram/compare?workspace_id='.$workspace->id)->assertOk()->json('data.accounts'));
+        $this->assertSame(['brand_test', 'second_brand'], $rows->pluck('username')->all());
+        $this->assertSame(777, $rows[1]['kpis']['followers']['value']);
+
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/overview?workspace_id='.$workspace->id.'&account_id='.$second->id)
+            ->assertJsonPath('data.account.username', 'second_brand')->assertJsonPath('data.kpis.followers.value', 777);
+
+        // An account from another workspace can never be selected.
+        [, , $foreign] = $this->setUpAccount('foreign');
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/overview?workspace_id='.$workspace->id.'&account_id='.$foreign->id)
+            ->assertJsonPath('data.available', false);
+    }
+
+    public function test_calendar_lists_posts_and_scheduled_drafts_for_month(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $tz = config('app.timezone');
+        InstagramMediaMetric::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'media_id' => 'cal1', 'media_type' => 'IMAGE',
+            'posted_at' => CarbonImmutable::parse('2026-11-10 19:00', $tz), 'reach' => 1000, 'total_interactions' => 50]);
+        InstagramMediaMetric::create(['workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'media_id' => 'cal2', 'media_type' => 'IMAGE',
+            'posted_at' => CarbonImmutable::parse('2026-10-10 19:00', $tz), 'reach' => 1000, 'total_interactions' => 50]);
+        \App\Models\ContentDraft::create(['workspace_id' => $workspace->id, 'format' => 'reels', 'title' => 'Rilis', 'status' => 'scheduled', 'scheduled_at' => '2026-11-20T06:00:00Z']);
+
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/calendar?workspace_id='.$workspace->id.'&month=2026-11')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.posts')
+            ->assertJsonPath('data.posts.0.media_id', 'cal1')
+            ->assertJsonPath('data.posts.0.engagement_rate', 5)
+            ->assertJsonPath('data.drafts.0.title', 'Rilis');
+        $this->actingAs($user)->getJson('/api/v1/analytics/instagram/calendar?workspace_id='.$workspace->id.'&month=bad')->assertUnprocessable();
+    }
 }

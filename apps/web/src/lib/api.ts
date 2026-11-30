@@ -41,7 +41,26 @@ export function getApiToken(): string | null {
   return window.sessionStorage.getItem(TOKEN_KEY)
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// Instagram account chosen in the top bar. Sent with every workspace-scoped
+// request so all panels show the same account.
+let selectedAccountId: number | null = null
+export function setSelectedAccountId(id: number | null): void { selectedAccountId = id }
+export function getSelectedAccountId(): number | null { return selectedAccountId }
+
+function withSelectedAccount(path: string, init: RequestInit): [string, RequestInit] {
+  if (!selectedAccountId) return [path, init]
+  if (path.includes('workspace_id=') && !path.includes('account_id=')) path += `&account_id=${selectedAccountId}`
+  if (typeof init.body === 'string') {
+    try {
+      const body = JSON.parse(init.body)
+      if (body && typeof body === 'object' && 'workspace_id' in body && !('account_id' in body)) init = { ...init, body: JSON.stringify({ ...body, account_id: selectedAccountId }) }
+    } catch { /* not JSON */ }
+  }
+  return [path, init]
+}
+
+export async function request<T>(rawPath: string, rawInit: RequestInit = {}): Promise<T> {
+  const [path, init] = withSelectedAccount(rawPath, rawInit)
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')

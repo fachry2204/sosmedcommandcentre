@@ -10,8 +10,10 @@ import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import InstagramMediaPanel from './InstagramMediaPanel.vue'
 import AnalyticsOverview from './AnalyticsOverview.vue'
 import GoalsPanel from './GoalsPanel.vue'
+import AccountComparePanel from './AccountComparePanel.vue'
 import AlertBell from './AlertBell.vue'
-import { commandCenterApi, getApiToken, setApiToken } from './lib/api'
+import { commandCenterApi, getApiToken, setApiToken, setSelectedAccountId } from './lib/api'
+import { analyticsApi } from './lib/analytics'
 import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, Target, AtSign, X, Check, Search } from 'lucide-vue-next'
 const authReady=ref(false), authenticated=ref(false)
 const appToast=ref<{type:'success'|'error';message:string}|null>(null)
@@ -26,15 +28,33 @@ const selectedWorkspaceId=ref<number|null>(null)
 const connectedInstagramProfile=ref<any>(null)
 const profileLoading=ref(false)
 const profileLoadError=ref('')
+const instagramAccounts=ref<any[]>([])
+const selectedAccountId=ref<number|null>(null)
+const accountStorageKey=(workspaceId:number)=>`scc_account_${workspaceId}`
+function applyAccount(id:number|null){
+ selectedAccountId.value=id;setSelectedAccountId(id);analyticsApi.invalidate()
+ connectedInstagramProfile.value=instagramAccounts.value.find(a=>a.id===id&&a.status==='connected')??null
+ try{if(selectedWorkspaceId.value&&id)localStorage.setItem(accountStorageKey(selectedWorkspaceId.value),String(id))}catch{/* storage unavailable */}
+}
 async function loadConnectedInstagramProfile(){
  const workspaceId=selectedWorkspaceId.value
- if(!workspaceId){connectedInstagramProfile.value=null;profileLoading.value=false;profileLoadError.value='';return}
+ if(!workspaceId){instagramAccounts.value=[];applyAccount(null);profileLoading.value=false;profileLoadError.value='';return}
  profileLoading.value=true;profileLoadError.value=''
- try{const result=await commandCenterApi.channels(workspaceId);if(selectedWorkspaceId.value!==workspaceId)return;connectedInstagramProfile.value=result.data.find(item=>item.provider==='instagram'&&item.status==='connected')??null}
+ try{
+  const result=await commandCenterApi.channels(workspaceId);if(selectedWorkspaceId.value!==workspaceId)return
+  instagramAccounts.value=result.data.filter(item=>item.provider==='instagram')
+  let saved:number|null=null;try{saved=Number(localStorage.getItem(accountStorageKey(workspaceId)))||null}catch{saved=null}
+  const keep=instagramAccounts.value.find(a=>a.id===(selectedAccountId.value??saved)&&a.status==='connected')
+  const fallback=instagramAccounts.value.find(a=>a.status==='connected')
+  applyAccount((keep??fallback)?.id??null)
+ }
  catch(cause){if(selectedWorkspaceId.value===workspaceId){connectedInstagramProfile.value=null;profileLoadError.value=cause instanceof Error?cause.message:'Gagal memeriksa koneksi Instagram.'}}
  finally{if(selectedWorkspaceId.value===workspaceId)profileLoading.value=false}
 }
-watch(selectedWorkspaceId,()=>void loadConnectedInstagramProfile(),{immediate:true})
+const connectedAccounts=computed(()=>instagramAccounts.value.filter(a=>a.status==='connected'))
+// Remount panels when workspace or account changes so every panel reloads.
+const contentKey=computed(()=>`${selectedWorkspaceId.value??0}-${selectedAccountId.value??0}`)
+watch(selectedWorkspaceId,()=>{selectedAccountId.value=null;void loadConnectedInstagramProfile()},{immediate:true})
 const platforms=[{id:'instagram',label:'Instagram',icon:Instagram,disabled:false},{id:'tiktok',label:'TikTok',icon:Music2,disabled:true},{id:'facebook',label:'Facebook',icon:Facebook,disabled:true},{id:'youtube',label:'YouTube',icon:Youtube,disabled:true}]
 const platformName=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.label??'Instagram')
 const platformIcon=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.icon??Instagram)
@@ -105,8 +125,8 @@ onUnmounted(()=>{
   <ChannelAccounts :workspace-id="selectedWorkspaceId" @disconnected="loadConnectedInstagramProfile"/><button class="manage-accounts" @click="showAccounts=!showAccounts"><Plus :size="18"/> Kelola Akun Lain</button>
 </aside>
 <main class="ig-main">
-<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><InstagramConnect ref="instagramConnectRef" :show-trigger="false" @workspace-change="selectedWorkspaceId=$event" @logged-out="authenticated=false"/><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><button class="top-connect-instagram" @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{rangeLabel}}</b><small>{{rangeDateLabel}}</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in rangeOptions" :key="r" @click="chooseRange(r)">{{r}}</button><button @click="showCustomRange=!showCustomRange">Rentang Kustom…</button><div v-if="showCustomRange" class="range-custom"><label>Dari<input type="date" v-model="customFrom"/></label><label>Sampai<input type="date" v-model="customTo"/></label><button :disabled="!customFrom||!customTo||customFrom>customTo" @click="applyCustomRange">Terapkan</button></div></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><AlertBell :workspace-id="selectedWorkspaceId" @open-section="openSection"/><div class="top-avatar" :title="connectedInstagramProfile ? connectedInstagramProfile.username : 'Instagram belum terhubung'"><img v-if="connectedInstagramProfile?.metadata?.profile_picture_url" :src="connectedInstagramProfile.metadata.profile_picture_url" :alt="connectedInstagramProfile.username || 'Foto profil Instagram'" referrerpolicy="no-referrer"/><Instagram v-else :size="19"/></div></header>
-<div v-if="activeNav==='Dashboard'" class="ig-content">
+<header class="ig-topbar"><div class="platform-switcher" role="group" aria-label="Pilih platform media sosial"><button v-for="p in platforms" :key="p.id" class="platform-icon" :class="[p.id,{selected:activePlatform===p.id}]" :aria-label="p.label" :title="p.disabled ? p.label+' — segera hadir setelah Instagram selesai' : p.label" :disabled="p.disabled" :aria-disabled="p.disabled" @click="selectPlatform(p.id)"><component :is="p.icon" :size="19"/></button></div><label v-if="connectedAccounts.length>1" class="account-select" title="Pilih akun Instagram yang dianalisa"><Instagram :size="16"/><select :value="selectedAccountId ?? ''" aria-label="Akun Instagram" @change="applyAccount(Number(($event.target as HTMLSelectElement).value))"><option v-for="a in connectedAccounts" :key="a.id" :value="a.id">@{{a.username}}</option></select></label><InstagramConnect ref="instagramConnectRef" :show-trigger="false" @workspace-change="selectedWorkspaceId=$event" @logged-out="authenticated=false"/><div class="mobile-brand"><component :is="platformIcon" :size="20"/> {{platformName}} Command Center</div><div class="top-spacer"></div><button class="top-connect-instagram" @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button><div class="range-wrap"><button class="range-btn" @click="showRange=!showRange"><CalendarDays :size="18"/><span><b>{{rangeLabel}}</b><small>{{rangeDateLabel}}</small></span><ChevronDown :size="17"/></button><div v-if="showRange" class="range-menu"><button v-for="r in rangeOptions" :key="r" @click="chooseRange(r)">{{r}}</button><button @click="showCustomRange=!showCustomRange">Rentang Kustom…</button><div v-if="showCustomRange" class="range-custom"><label>Dari<input type="date" v-model="customFrom"/></label><label>Sampai<input type="date" v-model="customTo"/></label><button :disabled="!customFrom||!customTo||customFrom>customTo" @click="applyCustomRange">Terapkan</button></div></div></div><button class="top-icon" aria-label="Refresh" :title="lastRefresh ? 'Terakhir diperbarui '+lastRefresh : 'Perbarui tampilan'" @click="refreshDashboard"><RefreshCw :size="20"/></button><AlertBell :workspace-id="selectedWorkspaceId" @open-section="openSection"/><div class="top-avatar" :title="connectedInstagramProfile ? connectedInstagramProfile.username : 'Instagram belum terhubung'"><img v-if="connectedInstagramProfile?.metadata?.profile_picture_url" :src="connectedInstagramProfile.metadata.profile_picture_url" :alt="connectedInstagramProfile.username || 'Foto profil Instagram'" referrerpolicy="no-referrer"/><Instagram v-else :size="19"/></div></header>
+<div v-if="activeNav==='Dashboard'" :key="'dash-'+contentKey" class="ig-content">
 <section class="ig-title-row"><div><div class="ig-eyebrow">SOCIAL MEDIA ANALYTICS / INSTAGRAM</div><h1>Dashboard Command Center</h1><p>Ringkasan akun dan aktivitas Instagram yang benar-benar terhubung ke workspace ini.</p></div></section>
 <section v-if="profileLoading" class="dashboard-connection-state"><div class="connection-icon"><RefreshCw :size="25"/></div><div><h2>Memeriksa koneksi Instagram…</h2><p>Dashboard sedang memeriksa akun yang terhubung ke workspace ini.</p></div></section>
 <section v-else-if="!connectedInstagramProfile" class="dashboard-connection-state disconnected">
@@ -116,6 +136,7 @@ onUnmounted(()=>{
 <template v-else>
 <AnalyticsOverview :workspace-id="selectedWorkspaceId" :date-range="range" compact @open-section="openSection"/>
 <GoalsPanel :workspace-id="selectedWorkspaceId"/>
+<AccountComparePanel v-if="instagramAccounts.length>1" :workspace-id="selectedWorkspaceId" :date-range="range" :selected-id="selectedAccountId" @select="applyAccount"/>
 <InstagramInsightsPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramAudiencePanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramGrowthPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
@@ -123,12 +144,14 @@ onUnmounted(()=>{
 </template>
 <footer class="ig-footer"><span>© 2026 Instagram Command Center</span><span><i></i> Data live hanya tersedia setelah akun diotorisasi Meta</span><nav class="ig-footer-links" aria-label="Tautan legal"><a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a><a href="/terms" target="_blank" rel="noopener noreferrer">Ketentuan Layanan</a></nav></footer>
 </div>
-<SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="selectedWorkspaceId=$event"/>
+<SectionPage v-else :key="'sec-'+contentKey" :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="selectedWorkspaceId=$event"/>
 </main>
 <div v-if="appToast" class="app-toast" :class="appToast.type" role="status" aria-live="polite"><Check v-if="appToast.type==='success'"/><X v-else/><span>{{appToast.message}}</span><button aria-label="Tutup notifikasi" @click="appToast=null"><X :size="15"/></button></div>
 <div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" aria-label="Tutup" @click="showAccounts=false"><X/></button><h3>Akun {{platformName}} terhubung</h3><ChannelAccounts :workspace-id="selectedWorkspaceId" @disconnected="loadConnectedInstagramProfile"/><button @click="showAccounts=false;instagramConnectRef?.openDialog()"><Plus :size="18"/><span><b>Hubungkan akun lain</b><small>Login melalui Meta (Instagram Business/Creator)</small></span></button></div></div>
 </div>
 </template>
 <style>
+.account-select{display:flex;align-items:center;gap:6px;height:48px;padding:0 10px;border:1px solid #3a2c20;border-radius:12px;background:#141016;color:#ffcf9e}.account-select select{background:transparent;border:0;color:#f7f2ed;font:inherit;font-size:13px;font-weight:700;max-width:170px;cursor:pointer}.account-select option{background:#141016}
+@media(max-width:600px){.account-select{order:4;flex:1 1 100%;height:40px}.account-select select{max-width:none;flex:1}}
 .app-toast{position:fixed;right:24px;bottom:24px;z-index:3000;display:flex;align-items:center;gap:11px;max-width:min(440px,calc(100vw - 32px));padding:14px 16px;border:1px solid #286b51;border-radius:12px;background:#10251e;color:#c8ffe6;box-shadow:0 14px 42px #0009;font-size:13px}.app-toast.error{border-color:#7a3842;background:#2b151a;color:#ffd8de}.app-toast span{flex:1}.app-toast button{display:grid;place-items:center;border:0;background:transparent;color:inherit;cursor:pointer}
 </style>

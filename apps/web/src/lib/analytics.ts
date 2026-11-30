@@ -1,4 +1,4 @@
-import { API_BASE_URL, ApiError, getApiToken, request, type ApiEnvelope } from './api'
+import { API_BASE_URL, ApiError, getApiToken, getSelectedAccountId, request, type ApiEnvelope } from './api'
 
 export type Kpi = { label: string; value: number | null; previous: number | null; change_pct: number | null; unit?: string }
 export type DailyPoint = { date: string; followers: number | null; followers_estimated?: boolean; new_followers: number | null; reach: number | null; views: number | null; total_interactions: number | null; profile_views: number | null }
@@ -79,7 +79,7 @@ const overviewCache = new Map<string, { at: number; promise: Promise<AnalyticsOv
 
 export const analyticsApi = {
   overview(workspaceId: number, range?: string, force = false): Promise<AnalyticsOverview> {
-    const query = qs({ workspace_id: workspaceId, ...rangeQuery(range) })
+    const query = qs({ workspace_id: workspaceId, account_id: getSelectedAccountId(), ...rangeQuery(range) })
     const cached = overviewCache.get(query)
     if (!force && cached && Date.now() - cached.at < 60_000) return cached.promise
     const promise = request<ApiEnvelope<AnalyticsOverview>>(`/analytics/instagram/overview?${query}`).then(r => r.data)
@@ -105,6 +105,8 @@ export const analyticsApi = {
   digest: (workspaceId: number) => request<ApiEnvelope<DigestSettings>>(`/digest?${qs({ workspace_id: workspaceId })}`),
   saveDigest: (workspaceId: number, input: { enabled: boolean; emails: string[]; telegram_chat_id: string | null }) => request<ApiEnvelope<DigestSettings>>('/digest', { method: 'PUT', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
   testDigest: (workspaceId: number) => request<ApiEnvelope<{ email: boolean | null; telegram: boolean | null }>>('/digest/test', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
+  compare: (workspaceId: number, range?: string) => request<ApiEnvelope<{ period?: { since: string; until: string }; accounts: Array<{ id: number; username: string | null; status: string; kpis: Record<string, Kpi>; best_format: string | null; best_slot: string | null; unanswered: number }> }>>(`/analytics/instagram/compare?${qs({ workspace_id: workspaceId, ...rangeQuery(range) })}`),
+  calendar: (workspaceId: number, month: string) => request<ApiEnvelope<{ month: string; account: { id: number; username: string | null } | null; posts: Array<{ media_id: string; posted_at: string | null; format: string | null; caption: string | null; permalink: string | null; reach: number | null; engagement_rate: number | null }>; drafts: Array<{ id: number; title: string; format: string; scheduled_at: string }>; median_engagement_rate: number | null }>>(`/analytics/instagram/calendar?${qs({ workspace_id: workspaceId, month })}`),
   goals: (workspaceId: number) => request<{ data: Goal[]; metrics: Record<string, string> }>(`/goals?${qs({ workspace_id: workspaceId })}`),
   addGoal: (workspaceId: number, input: { metric: string; target_value: number; deadline: string; note?: string }) => request<ApiEnvelope<Goal>>('/goals', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
   removeGoal: (id: number) => request<{ deleted: boolean }>(`/goals/${id}`, { method: 'DELETE' }),
@@ -114,7 +116,7 @@ export const analyticsApi = {
     const headers = new Headers({ Accept: 'text/csv' })
     const token = getApiToken()
     if (token) headers.set('Authorization', `Bearer ${token}`)
-    const response = await fetch(`${API_BASE_URL}/analytics/instagram/export?${qs({ workspace_id: workspaceId, ...rangeQuery(range) })}`, { headers })
+    const response = await fetch(`${API_BASE_URL}/analytics/instagram/export?${qs({ workspace_id: workspaceId, account_id: getSelectedAccountId(), ...rangeQuery(range) })}`, { headers })
     if (!response.ok) throw new ApiError(`Gagal mengunduh laporan (${response.status})`, response.status)
     const blob = await response.blob()
     const name = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'laporan-instagram.csv'

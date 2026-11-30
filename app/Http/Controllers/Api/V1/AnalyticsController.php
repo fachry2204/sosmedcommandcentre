@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\V1\Concerns\ResolvesInstagramAccount;
 use App\Models\AiInsightReport;
+use App\Models\ChannelAccount;
 use App\Models\Competitor;
+use App\Models\ContentDraft;
+use App\Models\InstagramMediaMetric;
 use App\Models\InboxItem;
 use App\Services\Ai\ClaudeInsightNarrator;
 use App\Services\Analytics\AlertService;
@@ -39,6 +42,69 @@ final class AnalyticsController
             ['available' => true, 'reason' => null, 'connected' => $account->status === 'connected', 'ai_configured' => $this->narrator->configured()],
             $this->analytics->build($account, $since, $until),
         )]);
+    }
+
+    /** Side-by-side KPIs for every Instagram account in the workspace. */
+    public function compare(Request $request): JsonResponse
+    {
+        $data = $request->validate(['workspace_id' => ['required', 'integer']]);
+        $this->authorizeWorkspace($request, (int) $data['workspace_id']);
+        $accounts = ChannelAccount::query()->where('workspace_id', (int) $data['workspace_id'])->where('provider', 'instagram')->orderBy('id')->get();
+        if ($accounts->isEmpty()) return response()->json(['data' => ['accounts' => []]]);
+        [$since, $until] = $this->period($request, $accounts->first());
+
+        $keys = ['followers', 'net_followers', 'reach', 'total_interactions', 'avg_engagement_rate', 'posts_per_week', 'profile_views'];
+        return response()->json(['data' => [
+            'period' => ['since' => $since->toDateString(), 'until' => $until->toDateString()],
+            'accounts' => $accounts->map(function (ChannelAccount $account) use ($since, $until, $keys) {
+                $a = $this->analytics->build($account, $since, $until);
+                return [
+                    'id' => $account->id,
+                    'username' => $account->username,
+                    'status' => $account->status,
+                    'kpis' => array_intersect_key($a['kpis'], array_flip($keys)),
+                    'best_format' => $a['formats'][0]['label'] ?? null,
+                    'best_slot' => isset($a['heatmap']['best_slots'][0]) ? $a['heatmap']['best_slots'][0]['day_label'].' '.$a['heatmap']['best_slots'][0]['slot_label'] : null,
+                    'unanswered' => $a['inbox']['unanswered'],
+                ];
+            })->values(),
+        ]]);
+    }
+
+    /** Published posts (with performance) and scheduled drafts for one month. */
+    public function calendar(Request $request): JsonResponse
+    {
+        $account = $this->instagramAccount($request);
+        $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
+        $tz = config('app.timezone', 'UTC');
+        $start = \Carbon\CarbonImmutable::createFromFormat('Y-m-d', $data['month'].'-01', $tz)->startOfDay();
+        $end = $start->endOfMonth();
+
+        $posts = $account ? InstagramMediaMetric::query()->where('channel_account_id', $account->id)
+            ->whereBetween('posted_at', [$start, $end])->orderBy('posted_at')->get()
+            ->map(fn (InstagramMediaMetric $m) => [
+                'media_id' => $m->media_id,
+                'posted_at' => $m->posted_at?->toIso8601String(),
+                'format' => in_array($m->media_product_type, ['REELS', 'STORY'], true) ? $m->media_product_type : $m->media_type,
+                'caption' => $m->caption ? mb_substr($m->caption, 0, 90) : null,
+                'permalink' => $m->permalink,
+                'reach' => $m->reach,
+                'engagement_rate' => $this->analytics->engagementRate($m),
+            ])->values() : collect();
+
+        $drafts = ContentDraft::query()->where('workspace_id', (int) $request->query('workspace_id'))
+            ->where('status', 'scheduled')->whereBetween('scheduled_at', [$start, $end])->orderBy('scheduled_at')
+            ->get(['id', 'title', 'format', 'scheduled_at']);
+
+        $rates = $posts->pluck('engagement_rate')->filter(fn ($v) => $v !== null);
+
+        return response()->json(['data' => [
+            'month' => $data['month'],
+            'account' => $account ? ['id' => $account->id, 'username' => $account->username] : null,
+            'posts' => $posts,
+            'drafts' => $drafts,
+            'median_engagement_rate' => $rates->isEmpty() ? null : $rates->median(),
+        ]]);
     }
 
     public function sync(Request $request): JsonResponse
