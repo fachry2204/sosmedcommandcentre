@@ -117,7 +117,9 @@ final class InboxBackfillService
             $response = $this->viaPage($account, $fields) ?? $response;
         }
         if (!$response->successful()) {
-            $errors['messages'] = $this->graph->reason($response);
+            $reason = $this->graph->reason($response);
+            // Permission errors on DMs usually mean "Allow access to messages" is off in the Instagram app.
+            $errors['messages'] = $reason === 'instagram_insights_permission_missing' ? 'instagram_messages_access_disabled' : $reason;
             return 0;
         }
 

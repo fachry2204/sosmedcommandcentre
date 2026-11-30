@@ -130,6 +130,12 @@ final class ConversationManagementController
             'urgent' => (clone $query)->where('priority', 'urgent')->count(),
             'unassigned' => (clone $query)->whereNull('assigned_to')->count(),
         ];
+        // The reply backlog is not limited to the selected period.
+        $backlog = InboxItem::query()->where('workspace_id', $workspaceId)->awaitingReply();
+        $summary['awaiting_reply'] = (clone $backlog)->count();
+        $summary['awaiting_reply_comments'] = (clone $backlog)->where('type', 'comment')->count();
+        $summary['awaiting_reply_dms'] = (clone $backlog)->where('type', 'dm')->count();
+        $summary['dm_window_closing'] = (clone $backlog)->where('type', 'dm')->whereBetween('occurred_at', [now()->subDay(), now()->subHours(18)])->count();
 
         $operators = (clone $query)->leftJoin('users', 'users.id', '=', 'inbox_items.assigned_to')
             ->selectRaw("inbox_items.assigned_to as user_id, COALESCE(users.name, 'Belum ditugaskan') as name")

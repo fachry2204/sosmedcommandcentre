@@ -103,7 +103,7 @@ export const commandCenterApi = {
   instagramInsights: (workspaceId: number, params: { account_id?: number; period?: string; since?: string; until?: string } = {}) => { const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) }); return request<ApiEnvelope<InstagramInsightResponse>>(`/insights/instagram?${query}`) },
   channels: (workspaceId: number) => request<ApiEnvelope<ChannelAccount[]>>(`/channels?workspace_id=${workspaceId}`),
   disconnectChannel: (id: number) => request(`/channels/${id}`, { method: 'DELETE' }),
-  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; per_page?: number; page?: number } = {}) => {
+  inbox: (workspaceId: number, params: { type?: string; status?: string; unread?: boolean; awaiting_reply?: number; per_page?: number; page?: number } = {}) => {
     const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
@@ -112,7 +112,7 @@ export const commandCenterApi = {
   updateInboxManagement: (id: number, workspaceId: number, input: { assigned_to?: number | null; priority?: string; workflow_status?: string }) => request<ApiEnvelope<InboxItem>>(`/inbox/${id}/manage`, { method: 'PATCH', body: json({ workspace_id: workspaceId, ...input }) }),
   inboxNotes: (id: number, workspaceId: number) => request<ApiEnvelope<InboxNote[]>>(`/inbox/${id}/notes?workspace_id=${workspaceId}`),
   addInboxNote: (id: number, workspaceId: number, body: string) => request<ApiEnvelope<InboxNote>>(`/inbox/${id}/notes`, { method: 'POST', body: json({ workspace_id: workspaceId, body }) }),
-  inboxStats: (workspaceId: number) => request<ApiEnvelope<{ summary: { total: number; unread: number; unread_comments: number; unread_dms: number; open: number; pending: number; resolved: number; urgent: number; unassigned: number }; operators: Array<{ user_id: number | null; name: string; total: number; resolved: number }> }>>(`/inbox/stats?workspace_id=${workspaceId}`),
+  inboxStats: (workspaceId: number) => request<ApiEnvelope<{ summary: { total: number; unread: number; unread_comments: number; unread_dms: number; open: number; pending: number; resolved: number; urgent: number; unassigned: number; awaiting_reply: number; awaiting_reply_comments: number; awaiting_reply_dms: number; dm_window_closing: number }; operators: Array<{ user_id: number | null; name: string; total: number; resolved: number }> }>>(`/inbox/stats?workspace_id=${workspaceId}`),
   inboxThreads: (workspaceId: number) => request<{ data: InboxThread[]; current_page: number; last_page: number; total: number }>(`/inbox/threads?workspace_id=${workspaceId}&per_page=50`),
   inboxThreadMessages: (workspaceId: number, channelAccountId: number, senderId: string) => request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox/threads/${channelAccountId}/${encodeURIComponent(senderId)}?workspace_id=${workspaceId}&per_page=100`),
   sendInboxReply: (id: number, message: string) => request(`/inbox/${id}/reply`, { method: 'POST', body: json({ message }) }),

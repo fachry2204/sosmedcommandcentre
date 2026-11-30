@@ -14,6 +14,14 @@ final class InboxItem extends Model
         return ['context' => 'array', 'raw_payload' => 'array', 'is_read' => 'boolean', 'occurred_at' => 'immutable_datetime', 'replied_at' => 'immutable_datetime'];
     }
 
+    /** Inbound comments/DMs that nobody has replied to and that are not closed. */
+    public function scopeAwaitingReply(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where('status', 'unanswered')
+            ->where(fn ($q) => $q->whereNull('workflow_status')->orWhere('workflow_status', '!=', 'resolved'))
+            ->where(fn ($q) => $q->whereNull('context->direction')->orWhere('context->direction', '!=', 'outbound'));
+    }
+
     public function workspace(): BelongsTo { return $this->belongsTo(Workspace::class); }
     public function channelAccount(): BelongsTo { return $this->belongsTo(ChannelAccount::class); }
     public function assignee(): BelongsTo { return $this->belongsTo(User::class, 'assigned_to'); }

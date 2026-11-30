@@ -22,18 +22,22 @@ final class InboxController
             'status' => ['nullable', 'in:unanswered,answered,archived'],
             'unread' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'awaiting_reply' => ['nullable', 'boolean'],
         ]);
         $workspaceId = (int) $data['workspace_id'];
         $this->ensureWorkspaceAccess($request, $workspaceId);
+        $awaiting = $request->boolean('awaiting_reply');
 
         $items = InboxItem::query()->where('workspace_id', $workspaceId)
+            // Not replied yet and not closed by the team; oldest waiting first.
+            ->when($awaiting, fn ($query) => $query->awaitingReply())
             // Our own replies are shown inside threads, not as separate inbox items.
             ->where(fn ($query) => $query->whereNull('context->direction')->orWhere('context->direction', '!=', 'outbound'))
             ->when($data['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when(array_key_exists('unread', $data), fn ($query) => $query->where('is_read', !$data['unread']))
             ->with('channelAccount:id,provider,username,display_name')
-            ->orderByDesc('occurred_at')
+            ->when($awaiting, fn ($query) => $query->orderBy('occurred_at'), fn ($query) => $query->orderByDesc('occurred_at'))
             ->paginate($data['per_page'] ?? 30);
 
         return response()->json($items);
