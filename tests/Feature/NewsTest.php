@@ -41,9 +41,9 @@ XML;
     {
         Cache::flush();
         [$user, $workspace] = $this->userWithWorkspace();
-        config(['news.feeds' => [
-            ['key' => 'nasional', 'label' => 'Nasional', 'url' => 'https://feeds.test/nation'],
-            ['key' => 'hiburan', 'label' => 'Hiburan', 'url' => 'https://feeds.test/entertainment'],
+        config(['news.sources' => [
+            ['key' => 'gn-nasional', 'outlet' => 'Google News', 'type' => 'rss', 'label' => 'Nasional', 'url' => 'https://feeds.test/nation'],
+            ['key' => 'gn-hiburan', 'outlet' => 'Google News', 'type' => 'rss', 'label' => 'Hiburan', 'url' => 'https://feeds.test/entertainment'],
         ]]);
         Http::fake([
             'feeds.test/nation' => Http::response(self::NATION),
@@ -71,16 +71,16 @@ XML;
     {
         Cache::flush();
         [$user, $workspace] = $this->userWithWorkspace();
-        config(['news.feeds' => [['key' => 'nasional', 'label' => 'Nasional', 'url' => 'https://feeds.test/down']]]);
+        config(['news.sources' => [['key' => 'gn-nasional', 'outlet' => 'Google News', 'type' => 'rss', 'label' => 'Nasional', 'url' => 'https://feeds.test/down']]]);
         Http::fake(['feeds.test/*' => Http::response('', 500)]);
 
         $this->actingAs($user)->getJson('/api/v1/news?workspace_id='.$workspace->id)
             ->assertOk()
             ->assertJsonPath('data.status', 'error')
             ->assertJsonPath('data.reason', 'news_unavailable')
-            ->assertJsonPath('data.failed_feeds.0', 'nasional');
+            ->assertJsonPath('data.failed_feeds.0', 'gn-nasional');
 
-        $this->assertNull(Cache::get('news-digest-v1'));
+        $this->assertNull(Cache::get('news-digest-v2'));
     }
 
     public function test_news_requires_workspace_access(): void
@@ -89,5 +89,30 @@ XML;
         $outsider = User::create(['name' => 'X', 'email' => 'x@example.test', 'password' => 'StrongPassword!2026']);
 
         $this->actingAs($outsider)->getJson('/api/v1/news?workspace_id='.$workspace->id)->assertForbidden();
+    }
+    public function test_publisher_and_gdelt_items_get_outlet_and_guessed_category(): void
+    {
+        Cache::flush();
+        [$user, $workspace] = $this->userWithWorkspace();
+        config(['news.sources' => [
+            ['key' => 'bbc-id', 'outlet' => 'BBC News Indonesia', 'type' => 'rss', 'label' => null, 'url' => 'https://feeds.test/bbc'],
+            ['key' => 'gdelt-id', 'outlet' => 'GDELT', 'type' => 'gdelt', 'label' => null, 'url' => 'https://feeds.test/gdelt'],
+        ]]);
+        Http::fake([
+            'feeds.test/bbc' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel><item><title>Timnas Indonesia menang di kualifikasi</title><link>https://www.bbc.com/indonesia/1</link><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>'),
+            'feeds.test/gdelt' => Http::response(json_encode(['articles' => [
+                ['url' => 'https://www.detik.com/x', 'title' => 'Harga BBM naik mulai besok', 'seendate' => '20261130T110000Z', 'domain' => 'detik.com'],
+            ]])),
+        ]);
+
+        $data = $this->actingAs($user)->getJson('/api/v1/news?workspace_id='.$workspace->id)->assertOk()->json('data');
+
+        $byTitle = collect($data['latest'])->keyBy('title');
+        $this->assertSame('BBC News Indonesia', $byTitle['Timnas Indonesia menang di kualifikasi']['source']);
+        $this->assertSame('Olahraga', $byTitle['Timnas Indonesia menang di kualifikasi']['category']);
+        $this->assertSame('detik.com', $byTitle['Harga BBM naik mulai besok']['source']);
+        $this->assertSame('Bisnis', $byTitle['Harga BBM naik mulai besok']['category']);
+        $this->assertSame('Harga BBM naik mulai besok', $data['latest'][0]['title']);
+        $this->assertSame(['BBC News Indonesia', 'GDELT'], $data['sources']);
     }
 }

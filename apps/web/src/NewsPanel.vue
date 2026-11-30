@@ -64,7 +64,7 @@ onUnmounted(() => clearInterval(timer))
     </ol>
     <p v-else class="muted">Belum ada berita di kategori ini.</p>
 
-    <p class="foot">Diperbarui {{ ago(digest.updated_at) }}<template v-if="digest.failed_feeds.length"> · sebagian sumber belum bisa diambil</template>. Judul dan tautan dari Google News; buka sumber aslinya untuk membaca beritanya.</p>
+    <p class="foot">Sumber: {{ digest.sources.join(', ') || '—' }}. Diperbarui {{ ago(digest.updated_at) }}<template v-if="digest.failed_feeds.length"> · {{ digest.failed_feeds.length }} sumber belum bisa diambil</template>. Buka tautan untuk membaca beritanya di sumber aslinya.</p>
   </template>
 </article>
 </template>
