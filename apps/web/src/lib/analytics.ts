@@ -55,6 +55,12 @@ export function nextBestSlots(slots: HeatCell[], count = 3): Date[] {
   }).sort((a, b) => a.getTime() - b.getTime()).slice(0, count)
 }
 
+export type TrendTerm = { term: string; recent: number; prior: number; status: 'baru' | 'naik' | 'stabil'; avg_engagement: number | null }
+export type TrendFormat = { format: string; label: string; recent_share: number; prior_share: number; change: number }
+export type TrendCompetitors = { window_days: number; competitors: number; posts_recent: number; posts_prior: number; enough_data: boolean; hashtags: TrendTerm[]; formats: TrendFormat[]; words: TrendTerm[] }
+export type TrendMedia = { id: string | null; media_type: string | null; permalink: string | null; caption: string | null; likes: number | null; comments: number | null; engagement: number; timestamp: string | null }
+export type TrendTag = { tag: string; status: 'ok' | 'error'; reason: string | null; top: TrendMedia[]; recent: TrendMedia[] }
+
 /** Converts the dashboard's range label into API query parameters. */
 export function rangeQuery(range?: string): Record<string, string> {
   const label = range ?? '30 Hari Terakhir'
@@ -107,6 +113,10 @@ export const analyticsApi = {
   testDigest: (workspaceId: number) => request<ApiEnvelope<{ email: boolean | null; telegram: boolean | null }>>('/digest/test', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
   compare: (workspaceId: number, range?: string) => request<ApiEnvelope<{ period?: { since: string; until: string }; accounts: Array<{ id: number; username: string | null; status: string; kpis: Record<string, Kpi>; best_format: string | null; best_slot: string | null; unanswered: number }> }>>(`/analytics/instagram/compare?${qs({ workspace_id: workspaceId, ...rangeQuery(range) })}`),
   calendar: (workspaceId: number, month: string) => request<ApiEnvelope<{ month: string; account: { id: number; username: string | null } | null; posts: Array<{ media_id: string; posted_at: string | null; format: string | null; caption: string | null; permalink: string | null; reach: number | null; engagement_rate: number | null }>; drafts: Array<{ id: number; title: string; format: string; scheduled_at: string }>; median_engagement_rate: number | null }>>(`/analytics/instagram/calendar?${qs({ workspace_id: workspaceId, month })}`),
+  trendCompetitors: (workspaceId: number) => request<ApiEnvelope<TrendCompetitors>>(`/trends/competitors?${qs({ workspace_id: workspaceId })}`),
+  trendHashtags: (workspaceId: number) => request<ApiEnvelope<{ tags: TrendTag[]; limit: number }>>(`/trends/hashtags?${qs({ workspace_id: workspaceId })}`),
+  addTrendHashtag: (workspaceId: number, tag: string) => request<ApiEnvelope<{ tags: TrendTag[]; limit: number }>>('/trends/hashtags', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, tag }) }),
+  removeTrendHashtag: (workspaceId: number, tag: string) => request<{ deleted: boolean }>(`/trends/hashtags?${qs({ workspace_id: workspaceId, tag })}`, { method: 'DELETE' }),
   goals: (workspaceId: number) => request<{ data: Goal[]; metrics: Record<string, string> }>(`/goals?${qs({ workspace_id: workspaceId })}`),
   addGoal: (workspaceId: number, input: { metric: string; target_value: number; deadline: string; note?: string }) => request<ApiEnvelope<Goal>>('/goals', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
   removeGoal: (id: number) => request<{ deleted: boolean }>(`/goals/${id}`, { method: 'DELETE' }),
@@ -145,6 +155,7 @@ export const reasonMessages: Record<string, string> = {
   ai_billing: 'Saldo atau penagihan di akun penyedia AI bermasalah.',
   ai_empty_response: 'AI tidak mengembalikan jawaban. Coba lagi.',
   instagram_messages_access_disabled: 'Meta menolak akses DM. Di aplikasi Instagram akun ini buka Pengaturan → Privasi → Pesan → Alat yang terhubung, aktifkan "Izinkan akses ke pesan", lalu sinkronkan lagi.',
+  hashtag_not_found: 'Hashtag ini tidak ditemukan atau belum punya postingan publik.',
   not_enough_comments: 'Minimal 5 komentar publik pada periode ini dibutuhkan. Komentar masuk melalui webhook Instagram.',
 }
 

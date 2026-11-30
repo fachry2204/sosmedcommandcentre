@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\InstagramReplyController;
 use App\Http\Controllers\Api\V1\InstagramWebhookController;
 use App\Http\Controllers\Api\V1\ReplyTemplateController;
 use App\Http\Controllers\Api\V1\SharedReportController;
+use App\Http\Controllers\Api\V1\TrendController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
 use App\Http\Controllers\Api\V1\WorkspaceSettingController;
 use Illuminate\Support\Facades\Route;
@@ -90,6 +91,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/inbox/backfill', [InboxSyncController::class, 'backfill'])->middleware('throttle:4,1');
         Route::get('/inbox/diagnostics', [InboxSyncController::class, 'diagnostics']);
         Route::get('/inbox/action-center', [InboxController::class, 'actionCenter']);
+        Route::get('/trends/competitors', [TrendController::class, 'competitors']);
+        Route::get('/trends/hashtags', [TrendController::class, 'hashtags']);
+        Route::post('/trends/hashtags', [TrendController::class, 'addHashtag'])->middleware('throttle:20,1');
+        Route::delete('/trends/hashtags', [TrendController::class, 'removeHashtag']);
         Route::get('/inbox/members', [ConversationManagementController::class, 'members']);
         Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);
         Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);

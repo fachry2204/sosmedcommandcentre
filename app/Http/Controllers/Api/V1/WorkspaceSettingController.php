@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 final class WorkspaceSettingController
 {
     /** Managed by dedicated, validated endpoints; never exposed or written here. */
-    private const RESERVED = ['ai', 'weekly_digest'];
+    private const RESERVED = ['ai', 'weekly_digest', 'tracked_hashtags'];
 
     private function access(Request $request, int $workspaceId): void
     {

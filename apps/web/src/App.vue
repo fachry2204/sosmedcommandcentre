@@ -13,6 +13,7 @@ import GoalsPanel from './GoalsPanel.vue'
 import AccountComparePanel from './AccountComparePanel.vue'
 import AlertBell from './AlertBell.vue'
 import ActionCenter from './ActionCenter.vue'
+import TrendsPanel from './TrendsPanel.vue'
 import { commandCenterApi, getApiToken, setApiToken, setSelectedAccountId } from './lib/api'
 import { analyticsApi } from './lib/analytics'
 import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, Target, AtSign, X, Check, Search } from 'lucide-vue-next'
@@ -78,6 +79,7 @@ const navItems=computed((): Array<{label:string;icon:any;badge?:string;urgent?:b
  {label:'Audiens',icon:Users},
  {label:'Pertumbuhan',icon:TrendingUp},
  {label:'Kompetitor',icon:Target},
+ {label:'Tren',icon:TrendingUp},
  {label:'Laporan & Ekspor',icon:FileText},
  {label:'Automasi & Respon',icon:Bot},
  {label:'Pengaturan',icon:Settings}
