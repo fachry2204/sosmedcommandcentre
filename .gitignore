@@ -16,3 +16,4 @@ Thumbs.db
 /storage/framework/cache/*
 /storage/framework/sessions/*
 /storage/framework/views/*
+.phpunit.result.cache

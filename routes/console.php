@@ -8,3 +8,5 @@ Artisan::command('app:about', function (): void {
 })->purpose('Display application information');
 
 Schedule::command('instagram:refresh-tokens')->dailyAt('03:00')->withoutOverlapping();
+Schedule::command('instagram:sync-analytics')->dailyAt('02:17')->withoutOverlapping();
+Schedule::command('instagram:sync-analytics --days=1')->everySixHours()->withoutOverlapping();

@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompetitorController;
 use App\Http\Controllers\Api\V1\ChannelAccountController;
 use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -41,6 +43,16 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/instagram/media', [InstagramMediaController::class, 'index']);
         Route::get('/instagram/media/{mediaId}/insights', [InstagramMediaController::class, 'insights']);
         Route::delete('/channels/{account}', [ChannelAccountController::class, 'disconnect']);
+
+        Route::get('/analytics/instagram/overview', [AnalyticsController::class, 'overview']);
+        Route::post('/analytics/instagram/sync', [AnalyticsController::class, 'sync'])->middleware('throttle:6,1');
+        Route::get('/analytics/instagram/export', [AnalyticsController::class, 'export']);
+        Route::get('/analytics/instagram/ai-reports', [AnalyticsController::class, 'aiReports']);
+        Route::post('/analytics/instagram/ai-summary', [AnalyticsController::class, 'aiSummary'])->middleware('throttle:5,1');
+        Route::get('/competitors', [CompetitorController::class, 'index']);
+        Route::post('/competitors', [CompetitorController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/competitors/refresh', [CompetitorController::class, 'refresh'])->middleware('throttle:4,1');
+        Route::delete('/competitors/{competitor}', [CompetitorController::class, 'destroy']);
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);

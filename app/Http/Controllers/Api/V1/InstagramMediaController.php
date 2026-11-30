@@ -83,7 +83,7 @@ final class InstagramMediaController
         try {
             $base = 'https://graph.facebook.com/'.config('services.meta.graph_version', 'v27.0');
             $mediaResponse = Http::acceptJson()->withToken($account->token_ciphertext)->timeout(20)->get($base.'/'.$mediaId, [
-                'fields' => 'id,media_type,media_product_type,like_count,comments_count',
+                'fields' => 'id,media_type,media_product_type,like_count,comments_count,owner{id}',
             ]);
             if (!$mediaResponse->successful()) {
                 $code = (int) $mediaResponse->json('error.code', 0);
@@ -96,6 +96,10 @@ final class InstagramMediaController
                 return $this->unavailable($code === 200 ? 'instagram_media_permission_missing' : 'instagram_media_insights_unavailable', $account);
             }
             $media = $mediaResponse->json();
+            // Never expose insights for media that belongs to another Instagram account.
+            if ((string) data_get($media, 'owner.id', '') !== (string) $account->external_account_id) {
+                abort(404);
+            }
 
             // Fetch supported metrics in one Graph API call to avoid seven
             // sequential round trips for every post. If one metric is incompatible
@@ -156,6 +160,8 @@ final class InstagramMediaController
                 'metrics' => $metrics,
                 'fetched_at' => now()->toIso8601String(),
             ]]);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
+            throw $exception;
         } catch (\Throwable $exception) {
             Log::warning('Instagram media insights exception', ['channel_account_id' => $account->id, 'media_id' => $mediaId, 'message' => $exception->getMessage()]);
             return response()->json(['data' => ['available' => false, 'reason' => 'instagram_media_insights_unavailable', 'media_id' => $mediaId, 'metrics' => []]], 502);

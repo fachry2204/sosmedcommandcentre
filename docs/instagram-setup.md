@@ -51,7 +51,7 @@ php artisan config:cache
 For automatic token maintenance, configure the Laravel scheduler on the API server with this cron entry (run every minute):
 
 \`\`\`cron
-* * * * * cd /path/to/apps/api && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /path/to/repository && php artisan schedule:run >> /dev/null 2>&1
 \`\`\`
 
 The scheduled \`instagram:refresh-tokens\` task refreshes eligible long-lived tokens daily and marks already-expired tokens as requiring reauthorization.

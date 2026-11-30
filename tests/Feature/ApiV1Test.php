@@ -112,15 +112,19 @@ final class ApiV1Test extends TestCase
         \Illuminate\Support\Facades\Http::fake([
             'graph.facebook.com/v27.0/oauth/access_token*' => \Illuminate\Support\Facades\Http::response(['access_token' => 'test-system-user-token'], 200),
             'graph.facebook.com/v27.0/me?*' => \Illuminate\Support\Facades\Http::response(['id' => 'app-scoped-user', 'client_business_id' => 'business-123'], 200),
+            'graph.facebook.com/v27.0/me/permissions*' => \Illuminate\Support\Facades\Http::response(['data' => [
+                ['permission' => 'instagram_manage_insights', 'status' => 'granted'],
+            ]], 200),
             'graph.facebook.com/v27.0/me/assigned_instagram_accounts*' => \Illuminate\Support\Facades\Http::response(['data' => [
                 ['id' => '17840000000000001', 'username' => 'test_business_ig'],
             ]], 200),
+            'graph.facebook.com/v27.0/17840000000000001*' => \Illuminate\Support\Facades\Http::response(['id' => '17840000000000001', 'username' => 'test_business_ig', 'name' => 'Test Business'], 200),
         ]);
 
         $this->get('/api/v1/integrations/instagram/callback?code=authorization-code&state='.$state)
             ->assertRedirect('https://sosmed.garudaserver.cloud/?integration=instagram_connected');
 
-        \\Illuminate\\Support\\Facades\\Http::assertSent(function ($request): bool {
+        \Illuminate\Support\Facades\Http::assertSent(function ($request): bool {
             return str_contains($request->url(), '/oauth/access_token')
                 && $request['client_id'] === '123456789'
                 && $request['client_secret'] === 'test-app-secret'
@@ -287,9 +291,14 @@ final class ApiV1Test extends TestCase
 
     public function test_instagram_media_insights_reject_media_not_owned_by_workspace_account(): void
     {
-        \Illuminate\Support\Facades\Http::fake(['graph.facebook.com/*/ig-private-account/media*' => \Illuminate\Support\Facades\Http::response(['data' => [
-            ['id' => '17890000000000002'],
-        ]], 200)]);
+        \Illuminate\Support\Facades\Http::fake([
+            'graph.facebook.com/*/ig-private-account/media*' => \Illuminate\Support\Facades\Http::response(['data' => [
+                ['id' => '17890000000000002'],
+            ]], 200),
+            'graph.facebook.com/*/17890000000000003*' => \Illuminate\Support\Facades\Http::response([
+                'id' => '17890000000000003', 'media_type' => 'IMAGE', 'owner' => ['id' => 'another-account'],
+            ], 200),
+        ]);
 
         $user = User::create(['name' => 'Media Owner', 'email' => 'media-owner@example.test', 'password' => 'StrongPassword!2026']);
         $workspace = Workspace::create(['name' => 'Private Media', 'slug' => 'private-media', 'owner_id' => $user->id]);
