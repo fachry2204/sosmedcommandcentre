@@ -9,6 +9,10 @@ import InstagramMediaPanel from './InstagramMediaPanel.vue'
 import InstagramAudiencePanel from './InstagramAudiencePanel.vue'
 import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import ChannelAccounts from './ChannelAccounts.vue'
+import AnalyticsOverview from './AnalyticsOverview.vue'
+import InsightPanel from './InsightPanel.vue'
+import CompetitorPanel from './CompetitorPanel.vue'
+import AnalyticsReportPanel from './AnalyticsReportPanel.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
 const props=defineProps<{section:string;platform?:string;workspaceId?:number|null;dateRange?:string}>()
@@ -24,8 +28,11 @@ const platformProfile=computed(()=>{
  };
  return profiles[props.platform??'instagram']??profiles.instagram
 })
-const titleMap:Record<string,string>={'Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
+const rangeText=computed(()=>{const r=props.dateRange??'7 Hari Terakhir';if(r.startsWith('custom:')){const p=r.split(':');return p[1]+' – '+p[2]}return r})
+const titleMap:Record<string,string>={'Insight & AI':'Insight & Rekomendasi AI','Kompetitor':'Analisa Kompetitor','Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
 const subtitleMap=computed(():Record<string,string>=>({
+ 'Insight & AI':`Temukan format, waktu posting, dan hashtag terbaik, lalu dapatkan ringkasan AI dari data ${platformName.value}.`,
+ Kompetitor:`Bandingkan pengikut, engagement, dan frekuensi posting dengan akun kompetitor.`,
  Inbox:`Kelola ${platformProfile.value.inbox.toLowerCase()} dari ${platformName.value} D'MASIV.`,
  'Analisa Akun':`Pantau ${platformProfile.value.reach.toLowerCase()}, ${platformProfile.value.views.toLowerCase()}, dan ${platformProfile.value.engagement.toLowerCase()}.`,
  'Konten & Performa':`Kelola ${platformProfile.value.content.toLowerCase()} dan evaluasi performa D'MASIV.`,
@@ -100,8 +107,8 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 </script>
 <template>
 <div class="section-page">
-<header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><select v-model="period"><option>7 hari</option><option>30 hari</option><option>90 hari</option></select><button class="section-outline-btn" @click="showDateEditor=!showDateEditor"><CalendarDays :size="16"/> {{dateFrom}} – {{dateTo}}</button></div></header>
-<div v-if="showDateEditor" class="date-editor"><label>Dari <input type="date" v-model="dateFrom"/></label><label>Sampai <input type="date" v-model="dateTo"/></label><button class="section-primary-btn" @click="showDateEditor=false">Terapkan</button></div>
+<header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><span class="section-outline-btn" title="Ubah periode melalui pemilih tanggal di bagian atas"><CalendarDays :size="16"/> {{ rangeText }}</span></div></header>
+
 <template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
 <template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
 <template v-else-if="section==='Konten & Performa'"><InstagramMediaPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
@@ -112,8 +119,10 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div class="post-grid"><article v-for="p in filteredPosts" :key="p.id" class="post-card"><div class="post-image"><img :src="p.image"/><span>{{p.type}}</span><button @click="detailPost=p"><MoreHorizontal/></button></div><div class="post-body"><small>{{p.date}}</small><h3>{{p.title}}</h3><div class="post-metrics"><span><Play/> {{p.views}}</span><span><Heart/> {{p.likes}}</span><span><MessageCircle/> {{p.comments}}</span></div><div class="post-performance"><span>Engagement rate</span><b>{{p.rate}}</b></div><div class="post-performance"><span>Jangkauan</span><b>{{p.reach}}</b></div><button class="post-detail-btn" @click="detailPost=p">Lihat insight <ChevronRight :size="14"/></button></div></article></div>
 </template>
 <template v-else-if="section==='Audiens'"><InstagramAudiencePanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
-<template v-else-if="section==='Pertumbuhan'"><InstagramGrowthPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
-<template v-else-if="section==='Laporan & Ekspor'"><ReportPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Insight & AI'"><InsightPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/></template>
+<template v-else-if="section==='Kompetitor'"><CompetitorPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Pertumbuhan'"><AnalyticsOverview :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><InstagramGrowthPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
+<template v-else-if="section==='Laporan & Ekspor'"><AnalyticsReportPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><ReportPanel :workspace-id="workspaceId ?? null"/></template>
 <template v-else-if="section==='Automasi & Respon'">
 <div class="automation-banner"><div><Zap/><span><b>Smart Response Center</b><small>Template balasan tersimpan per workspace. Automasi pengiriman menunggu integrasi Meta dan pengaturan kebijakan.</small></span></div><span class="automation-status"><i/> TEMPLATE AKTIF</span></div>
 <TemplatePanel :workspace-id="workspaceId ?? null"/>

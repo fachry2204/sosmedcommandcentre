@@ -82,7 +82,7 @@ final class AnalyticsTest extends TestCase
             ]]),
             'graph.facebook.com/*/1784000000000009/media*' => Http::response(['data' => [[
                 'id' => '17890000000000100', 'caption' => 'Halo #konser', 'media_type' => 'VIDEO', 'media_product_type' => 'REELS',
-                'timestamp' => now()->subDay()->toIso8601String(), 'like_count' => 120, 'comments_count' => 8,
+                'timestamp' => '2026-11-20T12:00:00+0000', 'like_count' => 120, 'comments_count' => 8,
             ]]]),
             'graph.facebook.com/*/17890000000000100/insights*' => Http::response(['data' => [
                 ['name' => 'reach', 'values' => [['value' => 2400]]],
@@ -103,6 +103,9 @@ final class AnalyticsTest extends TestCase
         $this->assertSame(1500, (int) $snapshot->reach);
         $this->assertDatabaseHas('instagram_media_metrics', ['media_id' => '17890000000000100', 'reach' => 2400, 'saved' => 30, 'total_interactions' => 170]);
         $this->assertNotNull($account->fresh()->metadata['analytics_sync']['synced_at'] ?? null);
+        // Stored in app timezone so the instant is preserved (12:00 UTC = 19:00 WIB).
+        $posted = InstagramMediaMetric::where('media_id', '17890000000000100')->first()->posted_at;
+        $this->assertSame('2026-11-20T12:00:00+00:00', $posted->utc()->toIso8601String());
     }
 
     public function test_overview_computes_kpis_comparison_formats_and_recommendations(): void

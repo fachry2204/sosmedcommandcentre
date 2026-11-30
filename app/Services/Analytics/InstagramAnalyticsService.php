@@ -90,7 +90,7 @@ final class InstagramAnalyticsService
     private function media(ChannelAccount $account, CarbonImmutable $since, CarbonImmutable $until): Collection
     {
         return InstagramMediaMetric::query()->where('channel_account_id', $account->id)
-            ->whereBetween('posted_at', [$since->utc(), $until->utc()])
+            ->whereBetween('posted_at', [$since, $until])
             ->orderByDesc('posted_at')->get();
     }
 
@@ -255,7 +255,7 @@ final class InstagramAnalyticsService
     private function inbox(ChannelAccount $account, CarbonImmutable $since, CarbonImmutable $until): array
     {
         $items = InboxItem::query()->where('channel_account_id', $account->id)
-            ->whereBetween('occurred_at', [$since->utc(), $until->utc()])
+            ->whereBetween('occurred_at', [$since, $until])
             ->get(['type', 'status', 'occurred_at', 'replied_at']);
         $replied = $items->filter(fn ($i) => $i->replied_at && $i->occurred_at);
         $minutes = $replied->map(fn ($i) => max(0, $i->occurred_at->diffInMinutes($i->replied_at)));

@@ -533,3 +533,23 @@ h1{font-size:30px}
 .dashboard-connection-state button{display:inline-flex;align-items:center;gap:9px;margin-top:16px;padding:11px 15px;border:1px solid #ff922b;border-radius:10px;background:#ff922b;color:#20150b;font-weight:800;cursor:pointer}
 .dashboard-connection-state.disconnected{border-color:#59402b;background:linear-gradient(120deg,#1b1713,#12151c)}
 @media(max-width:640px){.dashboard-connection-state{align-items:flex-start;flex-direction:column;padding:20px}.dashboard-connection-state h2{font-size:17px}}
+
+/* Printable analytics report (Laporan & Ekspor → Cetak / PDF) */
+@media print{
+  body.printing-report *{visibility:hidden}
+  body.printing-report .printable-report,body.printing-report .printable-report *{visibility:visible}
+  body.printing-report .printable-report{position:absolute;inset:0 auto auto 0;width:100%;background:#fff!important;color:#111!important;border:0!important;padding:0!important}
+  body.printing-report .printable-report th{background:#f2f2f2!important;color:#333!important}
+  body.printing-report .printable-report td,body.printing-report .printable-report th{border-bottom:1px solid #ddd!important;color:#111!important}
+  body.printing-report .printable-report h3{color:#b85a00!important}
+  body.printing-report .printable-report p,body.printing-report .printable-report li,body.printing-report .printable-report small{color:#333!important}
+}
+
+/* Phone: let the top bar wrap instead of overflowing the viewport */
+@media(max-width:600px){
+  .ig-topbar{height:auto;min-height:68px;flex-wrap:wrap;padding:10px 16px;row-gap:8px}
+  .ig-topbar .top-connect-instagram{order:5;flex:1 1 100%;justify-content:center}
+  .ig-topbar .range-wrap{order:6;flex:1 1 auto;min-width:0}
+  .ig-topbar .range-btn{width:100%;min-width:0}
+  .ig-main{min-width:0;max-width:100vw;overflow-x:hidden}
+}

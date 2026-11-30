@@ -4,7 +4,7 @@ Unified workspace for monitoring and responding to social interactions across su
 
 ## Architecture
 
-- `apps/api`: Laravel 11 JSON API, Sanctum authentication, MySQL persistence, Redis queues/cache and Reverb configuration.
+- Repository root: Laravel 12 JSON API (Sanctum authentication, MySQL persistence, Redis queues/cache, Reverb configuration). This is the app that is deployed.
 - `apps/web`: Vue 3 + Vite + TypeScript frontend.
 - `docs`: product scope, architecture, local development and integration notes.
 - `infra`: local development support files.
@@ -28,9 +28,21 @@ Unified workspace for monitoring and responding to social interactions across su
 - Reports export stored inbox interactions and content drafts to CSV. These exports are not Instagram Insights reports.
 - Connected Instagram accounts are listed with connection state and token expiry metadata.
 
+## Analytics & insight (historical)
+
+- **Daily snapshots**: `php artisan instagram:sync-analytics` stores followers, reach, views, interactions, profile views and website clicks per day, plus lifetime metrics for the latest 50 posts. Scheduled daily at 02:17 and every 6 hours (requires `* * * * * php artisan schedule:run` in cron). The first manual sync backfills 28 days. This builds history beyond Meta's 30/90-day query limits.
+- **Dashboard → Ringkasan Performa**: KPIs compared with the previous period of the same length, follower trend and daily metric charts, and rule-based recommendations. "Sinkronkan sekarang" triggers a manual sync.
+- **Insight & AI**: performance per format, best posting times (day × 3-hour heatmap), hashtag performance, top and lowest posts, community response stats from the Inbox, and an AI narrative summary.
+- **AI summaries** use the Claude API (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` in `.env`). Only aggregated metrics are sent; tokens, DM bodies and commenter names are never sent. Reports are stored per account.
+- **Kompetitor**: tracks up to 10 public Business/Creator accounts through the official Business Discovery API (followers, average likes/comments, engagement per follower, posting frequency), refreshed daily.
+- **Laporan & Ekspor**: period report with KPI comparison, format performance, top posts and recommendations; download as CSV or print/save as PDF.
+
+API endpoints: `GET /api/v1/analytics/instagram/overview`, `POST /analytics/instagram/sync`, `GET /analytics/instagram/export`, `GET|POST /analytics/instagram/ai-reports|ai-summary`, `GET|POST /competitors`, `POST /competitors/refresh`, `DELETE /competitors/{id}`. All are workspace-scoped (`workspace_id`) and accept `since`/`until` or `all=1`.
+
 ## Data integrity and limitations
 
-- The dashboard's legacy overview cards, audience analytics and growth charts still contain sample/demo values and are labelled as sample data.
+- Stored analytics only contain values Meta actually returned; missing values are shown as "—", never as zero or sample data.
+- Some account metrics (e.g. daily new followers, demographics) are only provided by Meta for accounts with at least 100 followers.
 - Inbox and report data become live only after the Meta app is configured, OAuth is completed, required permissions are approved, and webhook events are received.
 - The Inbox UI currently loads up to 100 latest records per workspace; pagination controls are a follow-up task.
 - Internal scheduled timestamps are not a publishing scheduler. Publishing remains disabled until Meta publishing permissions and media workflows are implemented and tested.

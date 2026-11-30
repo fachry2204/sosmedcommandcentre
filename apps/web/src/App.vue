@@ -8,15 +8,9 @@ import InstagramInsightsPanel from './InstagramInsightsPanel.vue'
 import InstagramAudiencePanel from './InstagramAudiencePanel.vue'
 import InstagramGrowthPanel from './InstagramGrowthPanel.vue'
 import InstagramMediaPanel from './InstagramMediaPanel.vue'
+import AnalyticsOverview from './AnalyticsOverview.vue'
 import { commandCenterApi, getApiToken, setApiToken } from './lib/api'
-import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, AtSign, X, Check, Search } from 'lucide-vue-next'
-type Account={id:string;name:string;handle:string;initials:string;avatar:string;followers:string;following:string;posts:string;engagement:string}
-const accounts:Account[]=[
-{id:'dmasiv',name:"D'MASIV",handle:'@dmasiv',initials:'DM',avatar:'https://i.pravatar.cc/120?img=12',followers:'1.284.520',following:'842',posts:'2.416',engagement:'5,82%'},
-{id:'fachry',name:'Fachry Hidayat',handle:'@fachry2204',initials:'FH',avatar:'https://i.pravatar.cc/120?img=11',followers:'158.240',following:'623',posts:'1.284',engagement:'4,78%'},
-{id:'soundfresh',name:'Soundfresh.ID',handle:'@soundfresh.id',initials:'SF',avatar:'https://i.pravatar.cc/120?img=47',followers:'42.860',following:'512',posts:'386',engagement:'6,24%'},
-{id:'dimensi',name:'Dimensi Suara',handle:'@dimensisuara',initials:'DS',avatar:'https://i.pravatar.cc/120?img=44',followers:'18.420',following:'304',posts:'218',engagement:'5,16%'}
-]
+import { Instagram, Facebook, Youtube, Music2, LayoutDashboard, Inbox, ChartNoAxesColumnIncreasing, GalleryVerticalEnd, Users, TrendingUp, FileText, Bot, Settings, CalendarDays, RefreshCw, Bell, ChevronDown, ChevronRight, Plus, Eye, Heart, MessageCircle, Send, Play, Sparkles, Target, AtSign, X, Check, Search } from 'lucide-vue-next'
 const authReady=ref(false), authenticated=ref(false)
 const appToast=ref<{type:'success'|'error';message:string}|null>(null)
 function handleAppNotification(event:Event){const detail=(event as CustomEvent<{type:'success'|'error';message:string}>).detail;if(detail?.message)appToast.value=detail}
@@ -42,34 +36,24 @@ watch(selectedWorkspaceId,()=>void loadConnectedInstagramProfile(),{immediate:tr
 const platforms=[{id:'instagram',label:'Instagram',icon:Instagram,disabled:false},{id:'tiktok',label:'TikTok',icon:Music2,disabled:true},{id:'facebook',label:'Facebook',icon:Facebook,disabled:true},{id:'youtube',label:'YouTube',icon:Youtube,disabled:true}]
 const platformName=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.label??'Instagram')
 const platformIcon=computed(()=>platforms.find(p=>p.id===activePlatform.value)?.icon??Instagram)
-const audienceLabel=computed(()=>activePlatform.value==='youtube'?'Subscriber':activePlatform.value==='facebook'?'Pengikut Halaman':'Pengikut')
-const postsLabel=computed(()=>activePlatform.value==='youtube'?'Video':activePlatform.value==='tiktok'?'Video':'Konten')
-const platformMetrics=computed(()=>{
- const map:any={
- instagram:{reach:'Jangkauan',views:'Impresi',interaction:'Interaksi',content:'Performa Konten Terbaik',chart:'Pertumbuhan Pengikut',reachValue:'1.923.440',viewsValue:'3.845.772',interactionValue:'91.860'},
- tiktok:{reach:'Jangkauan Video',views:'Video Views',interaction:'Interaksi Video',content:'Video Berkinerja Terbaik',chart:'Pertumbuhan Pengikut',reachValue:'2.183.440',viewsValue:'4.245.772',interactionValue:'191.860'},
- facebook:{reach:'Jangkauan Halaman',views:'Tayangan',interaction:'Interaksi Halaman',content:'Konten Halaman Terbaik',chart:'Pertumbuhan Pengikut Halaman',reachValue:'923.440',viewsValue:'1.845.772',interactionValue:'51.860'},
- youtube:{reach:'Penonton Unik',views:'Views',interaction:'Waktu Tonton',content:'Video Terpopuler',chart:'Pertumbuhan Subscriber',reachValue:'823.440',viewsValue:'3.245.772',interactionValue:'18.860 jam'}
- };
- return map[activePlatform.value]??map.instagram
-})
 function selectPlatform(id:string){if(id!=='instagram')return;activePlatform.value='instagram';activeNav.value='Dashboard';if(window.location.hash!=='#dashboard')window.location.hash='dashboard'}
-const activeId=ref('dmasiv'), showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showCustomRange=ref(false), customFrom=ref(new Date(Date.now()-6*86400000).toISOString().slice(0,10)), customTo=ref(new Date().toISOString().slice(0,10)), showNotifications=ref(false), activeNav=ref('Dashboard'), lastRefresh=ref('')
+const showAccounts=ref(false), range=ref('7 Hari Terakhir'), showRange=ref(false), showCustomRange=ref(false), customFrom=ref(new Date(Date.now()-6*86400000).toISOString().slice(0,10)), customTo=ref(new Date().toISOString().slice(0,10)), showNotifications=ref(false), activeNav=ref('Dashboard'), lastRefresh=ref('')
 const rangeOptions=['Tampilkan Semua','Hari Ini','7 Hari Terakhir','14 Hari Terakhir','30 Hari Terakhir','90 Hari Terakhir','180 Hari Terakhir','365 Hari Terakhir','Bulan Ini']
 const rangeLabel=computed(()=>range.value.startsWith('custom:')?'Rentang Kustom':range.value)
 const rangeDateLabel=computed(()=>{if(range.value==='Tampilkan Semua')return 'Seluruh periode · tanpa batas tanggal';if(range.value.startsWith('custom:')){const p=range.value.split(':');return p[1]+' – '+p[2]}const end=new Date();const start=new Date(end);const days=range.value==='Hari Ini'?1:range.value==='Bulan Ini'?end.getDate():Number(range.value.match(/\d+/)?.[0]||7);if(range.value==='Bulan Ini')start.setDate(1);else start.setDate(start.getDate()-days+1);const fmt=(d:Date)=>new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric'}).format(d);return fmt(start)+' – '+fmt(end)})
 function chooseRange(label:string){range.value=label;showRange.value=false;showCustomRange.value=false}
 function applyCustomRange(){if(customFrom.value&&customTo.value&&customFrom.value<=customTo.value){range.value='custom:'+customFrom.value+':'+customTo.value;showRange.value=false;showCustomRange.value=false}}
 
-const account=computed(()=>accounts.find(a=>a.id===activeId.value)??accounts[0])
 const unreadInboxCount=ref(0)
 const navItems=computed(()=>[
  {label:'Dashboard',icon:LayoutDashboard},
  {label:'Inbox',icon:Inbox,...(unreadInboxCount.value>0?{badge:String(unreadInboxCount.value)}:{})},
  {label:'Analisa Akun',icon:ChartNoAxesColumnIncreasing},
+ {label:'Insight & AI',icon:Sparkles},
  {label:'Konten & Performa',icon:GalleryVerticalEnd},
  {label:'Audiens',icon:Users},
  {label:'Pertumbuhan',icon:TrendingUp},
+ {label:'Kompetitor',icon:Target},
  {label:'Laporan & Ekspor',icon:FileText},
  {label:'Automasi & Respon',icon:Bot},
  {label:'Pengaturan',icon:Settings}
@@ -84,9 +68,6 @@ async function refreshInboxBadge(){
   // Keep the last successful count; never replace a failed live request with demo data.
  }
 }
-const growth=[38,47,55,54,66,76,87]
-const maxGrowth=Math.max(...growth)
-function selectAccount(id:string){activeId.value=id;showAccounts.value=false}
 function openSection(label:string){activeNav.value=label;const slug=label==='Dashboard'?'dashboard':label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan');if(window.location.hash!=='#'+slug)window.location.hash=slug}
 function syncHash(){const slug=window.location.hash.slice(1);const match=navItems.value.find(x=>(x.label==='Dashboard'?'dashboard':x.label.toLowerCase().replaceAll(' ','-').replaceAll('&','dan'))===slug);if(match)activeNav.value=match.label}
 function refreshDashboard(){lastRefresh.value=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});window.dispatchEvent(new CustomEvent('dashboard-refresh'))}
@@ -131,6 +112,7 @@ onUnmounted(()=>{
 <div class="connection-copy"><span class="connection-eyebrow">INSTAGRAM BELUM TERHUBUNG</span><h2>Hubungkan akun Instagram untuk melihat dashboard</h2><p v-if="profileLoadError">{{profileLoadError}}</p><p v-else-if="selectedWorkspaceId">Workspace ini belum memiliki akun Instagram yang terhubung. Data analitik, audiens, pertumbuhan, dan konten akan muncul setelah akun berhasil diotorisasi.</p><p v-else>Belum ada workspace yang dipilih. Pilih atau buat workspace, lalu hubungkan akun Instagram Professional (Business atau Creator).</p><button @click="instagramConnectRef?.openDialog()"><Instagram :size="17"/> Hubungkan Instagram</button></div>
 </section>
 <template v-else>
+<AnalyticsOverview :workspace-id="selectedWorkspaceId" :date-range="range" compact @open-section="openSection"/>
 <InstagramInsightsPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramAudiencePanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
 <InstagramGrowthPanel :workspace-id="selectedWorkspaceId" :date-range="range"/>
@@ -141,7 +123,7 @@ onUnmounted(()=>{
 <SectionPage v-else :section="activeNav" :platform="activePlatform" :workspace-id="selectedWorkspaceId" :date-range="range" @workspace-change="selectedWorkspaceId=$event"/>
 </main>
 <div v-if="appToast" class="app-toast" :class="appToast.type" role="status" aria-live="polite"><Check v-if="appToast.type==='success'"/><X v-else/><span>{{appToast.message}}</span><button aria-label="Tutup notifikasi" @click="appToast=null"><X :size="15"/></button></div>
-<div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" @click="showAccounts=false"><X/></button><h3>Pilih akun {{platformName}}</h3><button v-for="a in accounts" :key="a.id" @click="selectAccount(a.id)"><img :src="a.avatar"/><span><b>{{a.handle}}</b><small>{{a.name}}</small></span><Check v-if="a.id===activeId"/></button><p>Mode desain · Akun belum terhubung</p></div></div>
+<div v-if="showAccounts" class="account-mobile-backdrop" @click.self="showAccounts=false"><div class="account-mobile-sheet"><button class="sheet-close" aria-label="Tutup" @click="showAccounts=false"><X/></button><h3>Akun {{platformName}} terhubung</h3><ChannelAccounts :workspace-id="selectedWorkspaceId" @disconnected="loadConnectedInstagramProfile"/><button @click="showAccounts=false;instagramConnectRef?.openDialog()"><Plus :size="18"/><span><b>Hubungkan akun lain</b><small>Login melalui Meta (Instagram Business/Creator)</small></span></button></div></div>
 </div>
 </template>
 <style>

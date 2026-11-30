@@ -167,7 +167,8 @@ final class InstagramSyncService
                     'caption' => isset($item['caption']) ? mb_substr((string) $item['caption'], 0, 5000) : null,
                     'permalink' => $item['permalink'] ?? null,
                     'thumbnail_url' => $thumbnail,
-                    'posted_at' => isset($item['timestamp']) ? CarbonImmutable::parse($item['timestamp']) : null,
+                    // Eloquent stores the wall-clock time as given, so convert to the app timezone first.
+                    'posted_at' => isset($item['timestamp']) ? CarbonImmutable::parse($item['timestamp'])->setTimezone(config('app.timezone', 'UTC')) : null,
                     'like_count' => $this->intOrNull($item['like_count'] ?? null),
                     'comments_count' => $this->intOrNull($item['comments_count'] ?? null),
                     'metrics_fetched_at' => now(),

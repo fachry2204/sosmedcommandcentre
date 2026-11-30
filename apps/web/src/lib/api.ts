@@ -1,5 +1,5 @@
 const env = import.meta.env as ImportMetaEnv
-const API_BASE_URL = (env.VITE_API_BASE_URL || `${window.location.origin}/api/v1`).replace(/\/$/, '')
+export const API_BASE_URL = (env.VITE_API_BASE_URL || `${window.location.origin}/api/v1`).replace(/\/$/, '')
 const TOKEN_KEY = 'scc_access_token'
 
 export type ApiEnvelope<T> = { data: T }
@@ -41,7 +41,7 @@ export function getApiToken(): string | null {
   return window.sessionStorage.getItem(TOKEN_KEY)
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
