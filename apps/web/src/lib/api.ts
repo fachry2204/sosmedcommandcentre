@@ -23,6 +23,9 @@ export type WorkspaceMember = { id: number; name: string; email: string; role: s
 export type InboxNote = { id: number; body: string; created_at: string; user_id: number; user_name: string }
 export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; assigned_to?: number | null; assignee?: { id: number; name: string; email: string } | null; priority?: 'normal' | 'important' | 'urgent'; workflow_status?: 'open' | 'pending' | 'resolved'; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
 
+export type ActionItem = { id: number; type: 'comment' | 'dm'; sender: string; body: string; occurred_at: string | null; hours_waiting: number | null; dm_urgent: boolean; account: string | null }
+export type ActionCenter = { comments: number; dms: number; dm_closing: number; dm_expired: number; dm_urgent: number; comments_over_day: number; items: ActionItem[] }
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly payload?: unknown) {
     super(message)
@@ -107,6 +110,7 @@ export const commandCenterApi = {
     const query = new URLSearchParams({ workspace_id: String(workspaceId), ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })
     return request<{ data: InboxItem[]; current_page: number; last_page: number }>(`/inbox?${query}`)
   },
+  actionCenter: (workspaceId: number) => request<ApiEnvelope<ActionCenter>>(`/inbox/action-center?workspace_id=${workspaceId}`),
   markInboxRead: (id: number) => request(`/inbox/${id}/read`, { method: 'PATCH' }),
   inboxMembers: (workspaceId: number) => request<ApiEnvelope<WorkspaceMember[]>>(`/inbox/members?workspace_id=${workspaceId}`),
   updateInboxManagement: (id: number, workspaceId: number, input: { assigned_to?: number | null; priority?: string; workflow_status?: string }) => request<ApiEnvelope<InboxItem>>(`/inbox/${id}/manage`, { method: 'PATCH', body: json({ workspace_id: workspaceId, ...input }) }),

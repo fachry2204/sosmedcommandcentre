@@ -43,6 +43,47 @@ final class InboxController
         return response()->json($items);
     }
 
+    /**
+     * What needs a reply right now: counts for the dashboard and sidebar badges,
+     * plus the items waiting longest. DMs are "urgent" once they are older than
+     * 18 hours (closing) or 24 hours (standard reply window passed).
+     */
+    public function actionCenter(Request $request): JsonResponse
+    {
+        $data = $request->validate(['workspace_id' => ['required', 'integer']]);
+        $workspaceId = (int) $data['workspace_id'];
+        $this->ensureWorkspaceAccess($request, $workspaceId);
+
+        $now = now();
+        $base = InboxItem::query()->where('workspace_id', $workspaceId)->awaitingReply();
+        $dmExpired = (clone $base)->where('type', 'dm')->where('occurred_at', '<', $now->copy()->subHours(24))->count();
+        $dmClosing = (clone $base)->where('type', 'dm')->whereBetween('occurred_at', [$now->copy()->subHours(24), $now->copy()->subHours(18)])->count();
+
+        $items = (clone $base)->with('channelAccount:id,username')
+            ->orderBy('occurred_at')->limit(6)
+            ->get(['id', 'type', 'sender_username', 'body', 'occurred_at', 'channel_account_id'])
+            ->map(fn (InboxItem $item) => [
+                'id' => $item->id,
+                'type' => $item->type,
+                'sender' => $item->sender_username ?: 'Pengguna Instagram',
+                'body' => mb_substr((string) $item->body, 0, 140),
+                'occurred_at' => $item->occurred_at?->toIso8601String(),
+                'hours_waiting' => $item->occurred_at ? round($item->occurred_at->diffInMinutes($now) / 60, 1) : null,
+                'dm_urgent' => $item->type === 'dm' && $item->occurred_at && $item->occurred_at->lt($now->copy()->subHours(18)),
+                'account' => $item->channelAccount?->username,
+            ])->values();
+
+        return response()->json(['data' => [
+            'comments' => (clone $base)->where('type', 'comment')->count(),
+            'dms' => (clone $base)->where('type', 'dm')->count(),
+            'dm_closing' => $dmClosing,
+            'dm_expired' => $dmExpired,
+            'dm_urgent' => $dmClosing + $dmExpired,
+            'comments_over_day' => (clone $base)->where('type', 'comment')->where('occurred_at', '<', $now->copy()->subDay())->count(),
+            'items' => $items,
+        ]]);
+    }
+
     public function markRead(Request $request, InboxItem $item): JsonResponse
     {
         $this->ensureWorkspaceAccess($request, (int) $item->workspace_id);
