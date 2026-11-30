@@ -5,7 +5,7 @@ import { commandCenterApi, type InboxItem, type InboxThread, type InboxNote, typ
 import { analyticsApi, errorReason, reasonText } from './lib/analytics'
 import InboxSyncBar from './InboxSyncBar.vue'
 
-const props = defineProps<{ workspaceId: number | null; platform: string }>()
+const props = defineProps<{ workspaceId: number | null; platform: string; lockType?: 'comment' | 'dm' }>()
 const items = ref<InboxItem[]>([])
 const threads = ref<InboxThread[]>([])
 const threadMessages = ref<InboxItem[]>([])
@@ -14,12 +14,12 @@ const notes = ref<InboxNote[]>([])
 const noteDraft = ref('')
 const operatorStats = ref<Array<{ user_id: number | null; name: string; total: number; resolved: number }>>([])
 const inboxSummary = ref({ total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0, awaiting_reply: 0, awaiting_reply_comments: 0, awaiting_reply_dms: 0, dm_window_closing: 0 })
-const showThreads = ref(false)
+const showThreads = ref(props.lockType === 'dm')
 const selectedThread = ref<InboxThread | null>(null)
 const selectedId = ref<number | null>(null)
 const page = ref(1)
 const lastPage = ref(1)
-const filter = ref<'all'|'comment'|'dm'|'unread'|'awaiting'>('all')
+const filter = ref<'all'|'comment'|'dm'|'unread'|'awaiting'>(props.lockType ?? 'all')
 const search = ref('')
 const reply = ref('')
 const busy = ref(false)
@@ -42,7 +42,7 @@ const dmCount = computed(() => inboxSummary.value.unread_dms)
 async function loadManagementData() {
   if (!props.workspaceId) return
   try {
-    const [memberResult, statsResult] = await Promise.all([commandCenterApi.inboxMembers(props.workspaceId), commandCenterApi.inboxStats(props.workspaceId)])
+    const [memberResult, statsResult] = await Promise.all([commandCenterApi.inboxMembers(props.workspaceId), commandCenterApi.inboxStats(props.workspaceId, props.lockType)])
     members.value = memberResult.data
     inboxSummary.value = statsResult.data.summary
     operatorStats.value = statsResult.data.operators
@@ -92,7 +92,7 @@ async function load(silent = false) {
   if (!silent) error.value = ''
   try {
     // 'Belum dibalas' is queried on the server so items beyond the first page are included.
-    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value, ...(filter.value === 'awaiting' ? { awaiting_reply: 1 } : {}) })
+    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value, ...(filter.value === 'awaiting' ? { awaiting_reply: 1 } : {}), ...(props.lockType ? { type: props.lockType } : {}) })
     items.value = result.data
     page.value = result.current_page
     lastPage.value = result.last_page
@@ -169,18 +169,18 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 <section class="live-inbox">
   <InboxSyncBar :workspace-id="workspaceId" @imported="load(); loadThreads(); loadManagementData()"/>
   <div class="live-inbox-stats">
-    <article class="awaiting-card" :class="{ on: filter==='awaiting' }" role="button" tabindex="0" @click="filter='awaiting'" @keyup.enter="filter='awaiting'"><span>Belum dibalas · klik untuk lihat</span><strong>{{ inboxSummary.awaiting_reply ?? 0 }}</strong><small>{{ inboxSummary.awaiting_reply_comments ?? 0 }} komentar · {{ inboxSummary.awaiting_reply_dms ?? 0 }} DM<template v-if="inboxSummary.dm_window_closing"> · <b>{{ inboxSummary.dm_window_closing }} DM hampir lewat 24 jam</b></template></small></article>
-    <article><span>Belum dibaca · seluruh workspace</span><strong>{{ unreadCount }}</strong></article>
-    <article><span>Komentar belum dibaca</span><strong>{{ commentCount }}</strong></article>
-    <article><span>DM belum dibaca</span><strong>{{ dmCount }}</strong></article>
-    <article><span>Total interaksi · periode</span><strong>{{ inboxSummary.total }}</strong></article>
+    <article class="awaiting-card" :class="{ on: filter==='awaiting' }" role="button" tabindex="0" @click="filter='awaiting'" @keyup.enter="filter='awaiting'"><span>Belum dibalas · klik untuk lihat</span><strong>{{ inboxSummary.awaiting_reply ?? 0 }}</strong><small v-if="!lockType">{{ inboxSummary.awaiting_reply_comments ?? 0 }} komentar · {{ inboxSummary.awaiting_reply_dms ?? 0 }} DM<template v-if="inboxSummary.dm_window_closing"> · <b>{{ inboxSummary.dm_window_closing }} DM hampir lewat 24 jam</b></template></small></article>
+    <article><span>{{ lockType ? "Belum dibaca" : "Belum dibaca · seluruh workspace" }}</span><strong>{{ unreadCount }}</strong></article>
+    <article v-if="!lockType"><span>Komentar belum dibaca</span><strong>{{ commentCount }}</strong></article>
+    <article v-if="!lockType"><span>DM belum dibaca</span><strong>{{ dmCount }}</strong></article>
+    <article><span>{{ lockType === "dm" ? "Pesan · periode" : lockType === "comment" ? "Komentar · periode" : "Total interaksi · periode" }}</span><strong>{{ inboxSummary.total }}</strong></article>
   </div>
   <div class="live-inbox-toolbar">
-    <div class="live-inbox-tabs"><button :class="{active:showThreads}" @click="showThreads=true; void loadThreads()">Percakapan DM</button><button :class="{active:!showThreads}" @click="showThreads=false">Semua interaksi</button>
+    <div v-if="lockType !== 'comment'" class="live-inbox-tabs"><button :class="{active:showThreads}" @click="showThreads=true; void loadThreads()">Percakapan DM</button><button :class="{active:!showThreads}" @click="showThreads=false">{{ lockType === 'dm' ? 'Semua pesan' : 'Semua interaksi' }}</button>
       <button :class="{active:filter==='awaiting'}" class="awaiting-filter" @click="filter='awaiting'">Belum dibalas <b v-if="inboxSummary.awaiting_reply">{{ inboxSummary.awaiting_reply }}</b></button>
       <button :class="{active:filter==='all'}" @click="filter='all'">Semua</button>
-      <button :class="{active:filter==='comment'}" @click="filter='comment'">Komentar</button>
-      <button :class="{active:filter==='dm'}" @click="filter='dm'">DM</button>
+      <button v-if="!lockType" :class="{active:filter==='comment'}" @click="filter='comment'">Komentar</button>
+      <button v-if="!lockType" :class="{active:filter==='dm'}" @click="filter='dm'">DM</button>
       <button :class="{active:filter==='unread'}" @click="filter='unread'">Belum dibaca</button>
     </div>
     <div class="live-inbox-actions"><span class="live-inbox-sync">Auto-refresh 30 detik · {{lastSyncedAt ? lastSyncedAt.toLocaleTimeString() : "menunggu"}}</span><button @click="markAllRead" :disabled="!unreadCount">Tandai semua dibaca</button><button @click="() => load()" :disabled="busy"><RefreshCw :size="15"/> Muat ulang</button></div>

@@ -34,8 +34,10 @@ const platformProfile=computed(()=>{
  return profiles[props.platform??'instagram']??profiles.instagram
 })
 const rangeText=computed(()=>{const r=props.dateRange??'7 Hari Terakhir';if(r.startsWith('custom:')){const p=r.split(':');return p[1]+' – '+p[2]}return r})
-const titleMap:Record<string,string>={'Insight & AI':'Insight & Rekomendasi AI','Kompetitor':'Analisa Kompetitor','Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
+const titleMap:Record<string,string>={'Komentar':'Komentar Instagram','Pesan DM':'Pesan Langsung (DM)','Insight & AI':'Insight & Rekomendasi AI','Kompetitor':'Analisa Kompetitor','Inbox':'Inbox & Interaksi','Analisa Akun':'Analisa Akun','Konten & Performa':'Konten & Performa','Audiens':'Analisa Audiens','Pertumbuhan':'Pertumbuhan Akun','Laporan & Ekspor':'Laporan & Ekspor','Automasi & Respon':'Automasi & Respon','Pengaturan':'Pengaturan'}
 const subtitleMap=computed(():Record<string,string>=>({
+ Komentar:`Balas komentar publik pada postingan ${platformName.value}. Komentar baru masuk otomatis.`,
+ 'Pesan DM':`Kelola pesan langsung. Balasan hanya bisa dikirim dalam 24 jam setelah pesan terakhir pelanggan.`,
  'Insight & AI':`Temukan format, waktu posting, dan hashtag terbaik, lalu dapatkan ringkasan AI dari data ${platformName.value}.`,
  Kompetitor:`Bandingkan pengikut, engagement, dan frekuensi posting dengan akun kompetitor.`,
  Inbox:`Kelola ${platformProfile.value.inbox.toLowerCase()} dari ${platformName.value} D'MASIV.`,
@@ -114,7 +116,8 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <div class="section-page">
 <header class="section-heading"><div><div class="ig-eyebrow">{{platformName.toUpperCase()}} / {{section.toUpperCase()}}</div><h1>{{titleMap[section]}}</h1><p>{{subtitleMap[section]}}</p></div><div class="section-heading-actions"><span class="section-outline-btn" title="Ubah periode melalui pemilih tanggal di bagian atas"><CalendarDays :size="16"/> {{ rangeText }}</span></div></header>
 
-<template v-if="section==='Inbox'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'"/></template>
+<template v-if="section==='Komentar'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'" lock-type="comment"/></template>
+<template v-else-if="section==='Pesan DM'"><InboxPanel :workspace-id="workspaceId ?? null" :platform="platform ?? 'instagram'" lock-type="dm"/></template>
 <template v-else-if="section==='Analisa Akun'"><InstagramInsightsPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
 <template v-else-if="section==='Konten & Performa'"><ContentCalendar :workspace-id="workspaceId ?? null"/><InstagramMediaPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/><DraftPanel :workspace-id="workspaceId ?? null"/></template>
 <!-- Legacy visual reference retained below until live media publishing and insights are available. -->

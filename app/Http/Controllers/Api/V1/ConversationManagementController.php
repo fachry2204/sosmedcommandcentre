@@ -111,11 +111,14 @@ final class ConversationManagementController
             'workspace_id' => ['required', 'integer'],
             'from' => ['nullable', 'date'],
             'until' => ['nullable', 'date', 'after_or_equal:from'],
+            'type' => ['nullable', 'in:comment,dm'],
         ]);
         $workspaceId = (int) $data['workspace_id'];
         $this->authorizeWorkspace($request, $workspaceId);
+        $type = $data['type'] ?? null;
 
         $query = InboxItem::query()->where('workspace_id', $workspaceId)
+            ->when($type, fn ($q, $t) => $q->where('type', $t))
             ->when($data['from'] ?? null, fn ($q, $from) => $q->whereDate('created_at', '>=', $from))
             ->when($data['until'] ?? null, fn ($q, $until) => $q->whereDate('created_at', '<=', $until));
 
@@ -131,7 +134,7 @@ final class ConversationManagementController
             'unassigned' => (clone $query)->whereNull('assigned_to')->count(),
         ];
         // The reply backlog is not limited to the selected period.
-        $backlog = InboxItem::query()->where('workspace_id', $workspaceId)->awaitingReply();
+        $backlog = InboxItem::query()->where('workspace_id', $workspaceId)->when($type, fn ($q, $t) => $q->where('type', $t))->awaitingReply();
         $summary['awaiting_reply'] = (clone $backlog)->count();
         $summary['awaiting_reply_comments'] = (clone $backlog)->where('type', 'comment')->count();
         $summary['awaiting_reply_dms'] = (clone $backlog)->where('type', 'dm')->count();

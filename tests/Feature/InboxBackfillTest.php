@@ -163,6 +163,11 @@ final class InboxBackfillTest extends TestCase
         $ids = collect($this->actingAs($user)->getJson('/api/v1/inbox?awaiting_reply=1&workspace_id='.$workspace->id)->assertOk()->json('data'))->pluck('provider_item_id')->all();
         $this->assertSame(['old-comment', 'closing-dm', 'new-dm'], $ids);
 
+        $this->actingAs($user)->getJson('/api/v1/inbox/stats?workspace_id='.$workspace->id.'&type=dm')->assertOk()
+            ->assertJsonPath('data.summary.awaiting_reply', 2)
+            ->assertJsonPath('data.summary.awaiting_reply_dms', 2)
+            ->assertJsonPath('data.summary.awaiting_reply_comments', 0);
+
         $this->actingAs($user)->getJson('/api/v1/inbox/stats?workspace_id='.$workspace->id)->assertOk()
             ->assertJsonPath('data.summary.awaiting_reply', 3)
             ->assertJsonPath('data.summary.awaiting_reply_comments', 1)
