@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\DigestController;
 use App\Http\Controllers\Api\V1\DraftController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InboxController;
+use App\Http\Controllers\Api\V1\InboxSyncController;
 use App\Http\Controllers\Api\V1\ConversationManagementController;
 use App\Http\Controllers\Api\V1\InstagramOAuthController;
 use App\Http\Controllers\Api\V1\InstagramInsightsController;
@@ -79,6 +80,8 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/integrations/instagram/redirect', [InstagramOAuthController::class, 'redirect']);
         Route::get('/inbox', [InboxController::class, 'index']);
+        Route::post('/inbox/backfill', [InboxSyncController::class, 'backfill'])->middleware('throttle:4,1');
+        Route::get('/inbox/diagnostics', [InboxSyncController::class, 'diagnostics']);
         Route::get('/inbox/members', [ConversationManagementController::class, 'members']);
         Route::get('/inbox/stats', [ConversationManagementController::class, 'stats']);
         Route::patch('/inbox/{item}/manage', [ConversationManagementController::class, 'update']);

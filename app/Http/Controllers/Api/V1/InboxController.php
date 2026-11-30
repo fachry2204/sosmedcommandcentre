@@ -27,6 +27,8 @@ final class InboxController
         $this->ensureWorkspaceAccess($request, $workspaceId);
 
         $items = InboxItem::query()->where('workspace_id', $workspaceId)
+            // Our own replies are shown inside threads, not as separate inbox items.
+            ->where(fn ($query) => $query->whereNull('context->direction')->orWhere('context->direction', '!=', 'outbound'))
             ->when($data['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when(array_key_exists('unread', $data), fn ($query) => $query->where('is_read', !$data['unread']))
