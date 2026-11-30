@@ -77,7 +77,7 @@ Production deployment is handled by GitHub Actions directly to the existing Alma
 
 ## Local development
 
-See [Local development](docs/LOCAL_DEVELOPMENT.md), [Plesk deployment](docs/PLESK_DEPLOYMENT.md), [Architecture](docs/ARCHITECTURE.md), and [Product scope](docs/PRODUCT_SCOPE.md).
+See [Meta App Review package](docs/META_APP_REVIEW.md), [Local development](docs/LOCAL_DEVELOPMENT.md), [Plesk deployment](docs/PLESK_DEPLOYMENT.md), [Architecture](docs/ARCHITECTURE.md), and [Product scope](docs/PRODUCT_SCOPE.md).
 
 
 ## Instagram Insights API
