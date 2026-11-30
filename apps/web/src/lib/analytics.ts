@@ -61,6 +61,9 @@ export type TrendCompetitors = { window_days: number; competitors: number; posts
 export type TrendMedia = { id: string | null; media_type: string | null; permalink: string | null; caption: string | null; likes: number | null; comments: number | null; engagement: number; timestamp: string | null }
 export type TrendTag = { tag: string; status: 'ok' | 'error'; reason: string | null; top: TrendMedia[]; recent: TrendMedia[] }
 
+export type NewsItem = { title: string; link: string; source: string; outlets: string[]; coverage: number; category: string; category_key: string; published_at: string | null }
+export type NewsDigest = { status: 'ok' | 'error'; reason: string | null; updated_at: string; failed_feeds: string[]; latest: NewsItem[]; popular: NewsItem[]; categories: Array<{ key: string; label: string; count: number }> }
+
 /** Converts the dashboard's range label into API query parameters. */
 export function rangeQuery(range?: string): Record<string, string> {
   const label = range ?? '30 Hari Terakhir'
@@ -113,6 +116,7 @@ export const analyticsApi = {
   testDigest: (workspaceId: number) => request<ApiEnvelope<{ email: boolean | null; telegram: boolean | null }>>('/digest/test', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
   compare: (workspaceId: number, range?: string) => request<ApiEnvelope<{ period?: { since: string; until: string }; accounts: Array<{ id: number; username: string | null; status: string; kpis: Record<string, Kpi>; best_format: string | null; best_slot: string | null; unanswered: number }> }>>(`/analytics/instagram/compare?${qs({ workspace_id: workspaceId, ...rangeQuery(range) })}`),
   calendar: (workspaceId: number, month: string) => request<ApiEnvelope<{ month: string; account: { id: number; username: string | null } | null; posts: Array<{ media_id: string; posted_at: string | null; format: string | null; caption: string | null; permalink: string | null; reach: number | null; engagement_rate: number | null }>; drafts: Array<{ id: number; title: string; format: string; scheduled_at: string }>; median_engagement_rate: number | null }>>(`/analytics/instagram/calendar?${qs({ workspace_id: workspaceId, month })}`),
+  news: (workspaceId: number) => request<ApiEnvelope<NewsDigest>>(`/news?${qs({ workspace_id: workspaceId })}`),
   trendCompetitors: (workspaceId: number) => request<ApiEnvelope<TrendCompetitors>>(`/trends/competitors?${qs({ workspace_id: workspaceId })}`),
   trendHashtags: (workspaceId: number) => request<ApiEnvelope<{ tags: TrendTag[]; limit: number }>>(`/trends/hashtags?${qs({ workspace_id: workspaceId })}`),
   addTrendHashtag: (workspaceId: number, tag: string) => request<ApiEnvelope<{ tags: TrendTag[]; limit: number }>>('/trends/hashtags', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, tag }) }),
