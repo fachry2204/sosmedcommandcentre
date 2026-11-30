@@ -62,7 +62,7 @@ export type TrendMedia = { id: string | null; media_type: string | null; permali
 export type TrendTag = { tag: string; status: 'ok' | 'error'; reason: string | null; top: TrendMedia[]; recent: TrendMedia[] }
 
 export type NewsItem = { title: string; link: string; source: string; outlets: string[]; coverage: number; category: string; category_key: string; published_at: string | null }
-export type NewsDigest = { status: 'ok' | 'error'; reason: string | null; updated_at: string; failed_feeds: string[]; sources: string[]; latest: NewsItem[]; popular: NewsItem[]; categories: Array<{ key: string; label: string; count: number }> }
+export type NewsDigest = { status: 'ok' | 'error'; reason: string | null; updated_at: string; failed_feeds: string[]; sources: string[]; items: NewsItem[]; latest: NewsItem[]; popular: NewsItem[]; categories: Array<{ key: string; label: string; count: number }> }
 
 /** Converts the dashboard's range label into API query parameters. */
 export function rangeQuery(range?: string): Record<string, string> {
