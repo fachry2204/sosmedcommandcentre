@@ -124,4 +124,26 @@ final class InboxBackfillTest extends TestCase
         $this->assertNotNull($account->fresh()->metadata['inbox_backfill']['ran_at'] ?? null);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'ig-biz/media') && str_contains(urldecode($request->url()), 'limit=10'));
     }
+
+    public function test_failed_import_is_recorded_instead_of_staying_unknown(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $fail = true;
+        Http::fake(['graph.facebook.com/*' => function () use (&$fail) {
+            if ($fail) throw new \Illuminate\Http\Client\ConnectionException('timeout');
+            return Http::response(['data' => []]);
+        }]);
+
+        $this->actingAs($user)->postJson('/api/v1/inbox/backfill', ['workspace_id' => $workspace->id])->assertStatus(502);
+
+        $state = $account->fresh()->metadata['inbox_backfill'];
+        $this->assertTrue($state['finished']);
+        $this->assertTrue($state['failed']);
+        $this->assertNotNull($state['started_at']);
+
+        // The lock is released, so the next attempt is not blocked as "in progress".
+        $fail = false;
+        $this->actingAs($user)->postJson('/api/v1/inbox/backfill', ['workspace_id' => $workspace->id])->assertOk();
+        $this->assertFalse($account->fresh()->metadata['inbox_backfill']['failed']);
+    }
 }

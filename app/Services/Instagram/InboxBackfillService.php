@@ -5,6 +5,7 @@ namespace App\Services\Instagram;
 use App\Models\ChannelAccount;
 use App\Models\InboxItem;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
@@ -23,20 +24,39 @@ final class InboxBackfillService
     /** @return array{comments:int, messages:int, errors:array<string,string>} */
     public function run(ChannelAccount $account, int $mediaLimit = 25): array
     {
-        $errors = [];
-        $comments = $this->comments($account, $mediaLimit, $errors);
-        $messages = $this->messages($account, $errors);
+        // Shared hosts often stop PHP after 30-60s; give the import room to finish.
+        if (function_exists('set_time_limit')) @set_time_limit(120);
+        $this->record($account, ['started_at' => now()->toIso8601String(), 'finished' => false]);
 
-        $metadata = $account->metadata ?? [];
-        $metadata['inbox_backfill'] = [
+        $errors = [];
+        try {
+            $comments = $this->comments($account, $mediaLimit, $errors);
+            $messages = $this->messages($account, $errors);
+        } catch (\Throwable $exception) {
+            $this->record($account, ['finished' => true, 'failed' => true, 'ran_at' => now()->toIso8601String(),
+                'comments' => 0, 'messages' => 0, 'errors' => ['import' => 'instagram_unavailable']]);
+            throw $exception;
+        }
+
+        $this->record($account, [
             'ran_at' => now()->toIso8601String(),
+            'finished' => true,
+            'failed' => false,
             'comments' => $comments,
             'messages' => $messages,
             'errors' => $errors,
-        ];
-        $account->forceFill(['metadata' => $metadata])->save();
+        ]);
 
         return ['comments' => $comments, 'messages' => $messages, 'errors' => $errors];
+    }
+
+    /** @param array<string,mixed> $values */
+    private function record(ChannelAccount $account, array $values): void
+    {
+        $account->refresh();
+        $metadata = $account->metadata ?? [];
+        $metadata['inbox_backfill'] = array_merge((array) ($metadata['inbox_backfill'] ?? []), $values);
+        $account->forceFill(['metadata' => $metadata])->save();
     }
 
     /** @param array<string,string> $errors */
@@ -48,13 +68,23 @@ final class InboxBackfillService
             return 0;
         }
 
+        $posts = collect((array) $media->json('data', []))->filter(fn ($p) => !empty($p['id']))->values();
+        // Fetch the comments of all posts concurrently instead of one by one.
+        $responses = Http::pool(fn (Pool $pool) => $posts->map(fn (array $post) =>
+            $pool->as((string) $post['id'])->acceptJson()->withToken($account->token_ciphertext)->timeout(15)
+                ->get($this->graph->base().'/'.$post['id'].'/comments', [
+                    'fields' => 'id,text,timestamp,username,from{id,username},replies{id,text,timestamp,username,from{id,username}}',
+                    'limit' => 50,
+                ])
+        )->all());
+
         $imported = 0;
-        foreach ((array) $media->json('data', []) as $post) {
-            if (empty($post['id'])) continue;
-            $response = $this->graph->get($account, '/'.$post['id'].'/comments', [
-                'fields' => 'id,text,timestamp,username,from{id,username},replies{id,text,timestamp,username,from{id,username}}',
-                'limit' => 50,
-            ]);
+        foreach ($posts as $post) {
+            $response = $responses[(string) $post['id']] ?? null;
+            if (!$response instanceof Response) {
+                $errors['comments'] = 'instagram_unavailable';
+                continue;
+            }
             if (!$response->successful()) {
                 $errors['comments'] = $this->graph->reason($response);
                 continue;
