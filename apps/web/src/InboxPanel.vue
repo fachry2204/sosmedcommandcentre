@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CheckCheck, Search, Send, RefreshCw, MessageCircle, Instagram } from 'lucide-vue-next'
 import { commandCenterApi, type InboxItem, type InboxThread, type InboxNote, type WorkspaceMember } from './lib/api'
+import { analyticsApi, errorReason, reasonText } from './lib/analytics'
 
 const props = defineProps<{ workspaceId: number | null; platform: string }>()
 const items = ref<InboxItem[]>([])
@@ -127,7 +128,23 @@ async function sendReply() {
   finally { sendingReply.value = false }
 }
 watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; inboxSummary.value = { total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0 }; void load(); void loadManagementData() })
-watch(() => active.value?.id, id => { if (id) void loadNotes(id) })
+// AI reply suggestions: fill the reply box only; sending always needs a click.
+const suggestions = ref<Array<{ tone: string; text: string }>>([])
+const suggestNote = ref('')
+const suggestNeedsHuman = ref(false)
+const suggesting = ref(false)
+async function suggest() {
+  if (!active.value || suggesting.value) return
+  const itemId = active.value.id
+  suggesting.value = true; suggestions.value = []; suggestNote.value = ''; suggestNeedsHuman.value = false
+  try {
+    const r = (await analyticsApi.suggestReply(itemId)).data
+    if (active.value?.id !== itemId) return
+    suggestions.value = r.suggestions; suggestNote.value = r.note; suggestNeedsHuman.value = r.needs_human
+  } catch (cause) { suggestNote.value = reasonText(errorReason(cause), cause instanceof Error ? cause.message : 'Gagal membuat saran balasan.') }
+  finally { suggesting.value = false }
+}
+watch(() => active.value?.id, id => { suggestions.value = []; suggestNote.value = ''; suggestNeedsHuman.value = false; if (id) void loadNotes(id) })
 onMounted(() => {
   void load()
   void loadManagementData()
@@ -196,6 +213,13 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
         <div v-if="operatorStats.length" class="operator-performance"><b>Ringkasan operator</b><span v-for="operator in operatorStats" :key="operator.user_id ?? 'unassigned'">{{operator.name}}: {{operator.total}} ditangani · {{operator.resolved}} selesai</span></div>
       </section>
       <small v-if="active.context?.media_id">Media ID: {{active.context.media_id}}</small>
+      <div class="ai-suggest">
+        <button type="button" :disabled="suggesting" @click="suggest">{{ suggesting ? 'Menyusun saran…' : '✦ Saran balasan AI' }}</button>
+        <p v-if="suggestNeedsHuman" class="ai-warn">Perlu ditangani manusia: {{ suggestNote }}</p>
+        <p v-else-if="suggestNote && !suggestions.length" class="ai-warn">{{ suggestNote }}</p>
+        <button v-for="(s, i) in suggestions" :key="i" type="button" class="ai-chip" @click="reply = s.text"><em>{{ s.tone }}</em>{{ s.text }}</button>
+        <small v-if="suggestions.length">Klik saran untuk menyalin ke kotak balasan, edit bila perlu, lalu kirim.</small>
+      </div>
       <div class="live-inbox-reply">
         <textarea v-model="reply" :placeholder="active.type==='comment'?'Balas komentar...':'Balas DM...'"/>
         <button @click="sendReply" :disabled="busy || sendingReply || !reply.trim()"><Send :size="16"/> {{sendingReply ? 'Mengirim…' : 'Kirim balasan'}}</button>
@@ -210,4 +234,7 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 
 <style scoped>
 .live-inbox{color:#e8edf4}.live-inbox-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.live-inbox-stats article,.live-inbox-detail,.live-inbox-list{background:#111923;border:1px solid #293746;border-radius:14px}.live-inbox-stats article{padding:16px}.live-inbox-stats span,.live-inbox-row em,.live-inbox-footnote{display:block;color:#93a2b4;font-size:12px}.live-inbox-stats strong{display:block;font-size:26px;margin-top:8px}.live-inbox-sync{align-self:center;color:#93a2b4;font-size:11px}.live-inbox-toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.live-inbox-tabs,.live-inbox-actions{display:flex;gap:8px;flex-wrap:wrap}.live-inbox button{border:1px solid #354657;background:#172330;color:#dce5ef;border-radius:8px;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.live-inbox button:disabled{opacity:.45;cursor:not-allowed}.live-inbox-tabs button.active{border-color:#ff922e;color:#ffb56e;background:#ff922e16}.live-inbox-grid{display:grid;grid-template-columns:minmax(280px, .9fr) minmax(300px,1.1fr);gap:14px;min-height:460px}.live-inbox-list{padding:12px;overflow:auto;max-height:650px}.live-inbox-search{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #344252;border-radius:9px;margin-bottom:10px}.live-inbox-search input{background:none;border:0;outline:0;color:white;width:100%}.live-inbox-row{width:100%;display:flex!important;text-align:left;align-items:center;margin:4px 0;padding:11px!important;border-color:transparent!important;background:transparent!important}.live-inbox-row.chosen{background:#ff922e15!important;border-color:#ff922e55!important}.live-inbox-row.unread .live-inbox-copy b{color:#fff}.live-inbox-avatar{flex:0 0 38px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#26394c;color:#ffb56e;font-size:12px}.live-inbox-copy{min-width:0;flex:1}.live-inbox-copy b,.live-inbox-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live-inbox-copy small{font-size:12px;color:#aab7c6;margin:4px 0}.live-inbox-row>i{width:7px;height:7px;border-radius:50%;background:#ff9b3d}.live-inbox-detail{padding:20px}.live-inbox-detail header{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #293746;padding-bottom:14px}.live-inbox-detail header span,.live-inbox-detail>small{font-size:12px;color:#96a6b8}.thread-history{display:flex;flex-direction:column;gap:10px;max-height:470px;overflow:auto;padding:16px 0}.thread-bubble{align-self:flex-start;max-width:85%;padding:10px 13px;border-radius:12px;background:#1a2735}.thread-bubble.outbound{align-self:flex-end;background:#49301d}.thread-bubble p{margin:0;white-space:pre-wrap;line-height:1.5}.thread-bubble small{display:block;color:#aab7c6;font-size:10px;margin-top:6px}.conversation-management{margin:18px 0;padding:15px;background:#0d1620;border:1px solid #293746;border-radius:12px}.conversation-management h4{margin:0 0 12px}.management-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.management-fields label{display:grid;gap:6px;color:#aab7c6;font-size:12px}.management-fields select,.internal-notes textarea{width:100%;background:#111923;border:1px solid #344252;border-radius:8px;color:#fff;padding:9px}.internal-notes{display:grid;gap:9px;margin-top:18px}.internal-note{padding:10px;background:#172330;border-radius:8px}.internal-note p{margin:0 0 5px;white-space:pre-wrap}.internal-note small,.notes-empty,.operator-performance{color:#9aabba;font-size:11px}.internal-notes textarea{min-height:75px}.internal-notes button{justify-self:end}.operator-performance{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.operator-performance b{width:100%;color:#dce5ef}.live-inbox-message{padding:18px;background:#1a2735;border-radius:12px;line-height:1.6;white-space:pre-wrap}.live-inbox-reply{margin-top:24px;display:grid;gap:10px}.live-inbox-reply textarea{min-height:110px;resize:vertical;background:#0b1119;border:1px solid #344252;border-radius:9px;color:#fff;padding:12px}.live-inbox-reply button{justify-self:end;background:#ff922e;color:#1a120a;border:0;font-weight:700}.live-inbox-empty{padding:35px;text-align:center;color:#9aabba;display:grid;place-items:center;gap:10px}.live-inbox-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px;font-size:11px;color:#9aabba}.live-inbox-pagination button{padding:6px 9px;font-size:11px}.live-inbox-error{color:#ff9aa6}.live-inbox-notice{color:#8ee5bb}.live-inbox-footnote{margin-top:14px;line-height:1.6}@media(max-width:760px){.management-fields{grid-template-columns:1fr}.live-inbox-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.live-inbox-grid{grid-template-columns:1fr}.live-inbox-list{max-height:380px}}
+.ai-suggest{display:grid;gap:6px;margin:10px 0}.ai-suggest>button:first-child{justify-self:start;background:#16202b;border:1px solid #ff922b;color:#ffcf9e;padding:7px 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.ai-suggest>button:first-child:disabled{opacity:.6}
+.ai-chip{display:grid;gap:3px;text-align:left;background:#111923;border:1px solid #293746;color:#e8edf4;padding:9px 11px;border-radius:9px;font:inherit;font-size:12px;cursor:pointer}.ai-chip:hover{border-color:#ff922b}.ai-chip em{font-style:normal;color:#ff9a35;font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+.ai-warn{margin:0;padding:8px 10px;border-radius:8px;background:#2b1f14;color:#f8c77e;font-size:12px}.ai-suggest small{color:#8796a8;font-size:11px}
 </style>

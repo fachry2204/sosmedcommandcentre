@@ -13,6 +13,7 @@ import AnalyticsOverview from './AnalyticsOverview.vue'
 import InsightPanel from './InsightPanel.vue'
 import CompetitorPanel from './CompetitorPanel.vue'
 import AnalyticsReportPanel from './AnalyticsReportPanel.vue'
+import ShareLinksPanel from './ShareLinksPanel.vue'
 import { commandCenterApi } from './lib/api'
 import { Facebook, Youtube, Music2, Search, Filter, CheckCheck, Send, MessageCircle, Heart, Eye, Play, MoreHorizontal, Download, CalendarDays, TrendingUp, Users, Clock, Plus, Trash2, Save, Zap, Bell, Shield, Instagram, ChevronRight, BarChart3, FileSpreadsheet, FileText, Settings2, Sparkles } from 'lucide-vue-next'
 const props=defineProps<{section:string;platform?:string;workspaceId?:number|null;dateRange?:string}>()
@@ -122,7 +123,7 @@ function exportCsv(){const rows=[['Tanggal','Jenis','Judul','Views','Reach','Lik
 <template v-else-if="section==='Insight & AI'"><InsightPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/></template>
 <template v-else-if="section==='Kompetitor'"><CompetitorPanel :workspace-id="workspaceId ?? null"/></template>
 <template v-else-if="section==='Pertumbuhan'"><AnalyticsOverview :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><InstagramGrowthPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '7 Hari Terakhir'"/></template>
-<template v-else-if="section==='Laporan & Ekspor'"><AnalyticsReportPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><ReportPanel :workspace-id="workspaceId ?? null"/></template>
+<template v-else-if="section==='Laporan & Ekspor'"><AnalyticsReportPanel :workspace-id="workspaceId ?? null" :date-range="dateRange ?? '30 Hari Terakhir'"/><ShareLinksPanel :workspace-id="workspaceId ?? null"/><ReportPanel :workspace-id="workspaceId ?? null"/></template>
 <template v-else-if="section==='Automasi & Respon'">
 <div class="automation-banner"><div><Zap/><span><b>Smart Response Center</b><small>Template balasan tersimpan per workspace. Automasi pengiriman menunggu integrasi Meta dan pengaturan kebijakan.</small></span></div><span class="automation-status"><i/> TEMPLATE AKTIF</span></div>
 <TemplatePanel :workspace-id="workspaceId ?? null"/>

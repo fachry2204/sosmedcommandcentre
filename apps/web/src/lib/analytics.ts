@@ -37,6 +37,22 @@ export type CompetitorOverview = { own: { username: string | null; followers_cou
 export type Goal = { id: number; metric: string; metric_label: string; target_value: number; start_value: number | null; current_value: number | null; progress_pct: number | null; start_date: string; deadline: string; days_left: number; daily_pace: number | null; required_daily_pace: number | null; projected_date: string | null; status: 'achieved' | 'missed' | 'no_data' | 'on_track' | 'off_track' | 'in_progress'; note: string | null }
 export type Alert = { id: number; type: string; severity: 'info' | 'success' | 'warning' | 'critical'; title: string; body: string; action_section: string | null; read_at: string | null; created_at: string }
 
+export type CaptionOption = { hook: string; caption: string; hashtags: string[]; cta: string; why: string }
+export type SharedReportLink = { id: number; label: string | null; token_prefix: string; range_days: number; expires_at: string | null; revoked_at: string | null; last_viewed_at: string | null; view_count: number; created_at: string; active: boolean; channel_account?: { id: number; username: string | null } | null }
+export type PublicReport = { label: string | null; account: { username: string | null; display_name: string | null }; period: NonNullable<AnalyticsOverview['period']>; generated_at: string; kpis: Record<string, Kpi>; series: { daily: DailyPoint[] }; formats: FormatRow[]; best_slots: HeatCell[]; top_posts: PostRow[]; recommendations: Recommendation[] }
+
+/** Next calendar occurrences of the best posting slots (local time), soonest first. */
+export function nextBestSlots(slots: HeatCell[], count = 3): Date[] {
+  const now = new Date()
+  return slots.map(s => {
+    const d = new Date(now); d.setHours(s.slot * 3 + 1, 0, 0, 0)
+    let add = (s.day - d.getDay() + 7) % 7
+    if (add === 0 && d <= now) add = 7
+    d.setDate(d.getDate() + add)
+    return d
+  }).sort((a, b) => a.getTime() - b.getTime()).slice(0, count)
+}
+
 /** Converts the dashboard's range label into API query parameters. */
 export function rangeQuery(range?: string): Record<string, string> {
   const label = range ?? '30 Hari Terakhir'
@@ -78,6 +94,12 @@ export const analyticsApi = {
   addCompetitor: (workspaceId: number, username: string) => request<ApiEnvelope<Competitor>>('/competitors', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, username }) }),
   refreshCompetitors: (workspaceId: number) => request<ApiEnvelope<Competitor[]>>('/competitors/refresh', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId }) }),
   removeCompetitor: (id: number) => request<{ deleted: boolean }>(`/competitors/${id}`, { method: 'DELETE' }),
+  captions: (workspaceId: number, input: { topic: string; format?: string; tone?: string; notes?: string }) => request<ApiEnvelope<{ available: boolean; options: CaptionOption[] }>>('/ai/captions', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
+  suggestReply: (itemId: number) => request<ApiEnvelope<{ available: boolean; suggestions: Array<{ tone: string; text: string }>; needs_human: boolean; note: string }>>(`/inbox/${itemId}/suggest-reply`, { method: 'POST' }),
+  sharedReports: (workspaceId: number) => request<ApiEnvelope<SharedReportLink[]>>(`/shared-reports?${qs({ workspace_id: workspaceId })}`),
+  createSharedReport: (workspaceId: number, input: { label?: string; range_days: number; expires_in_days?: number }) => request<ApiEnvelope<SharedReportLink & { token: string }>>('/shared-reports', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
+  revokeSharedReport: (id: number) => request<{ revoked: boolean }>(`/shared-reports/${id}`, { method: 'DELETE' }),
+  publicReport: (token: string) => request<ApiEnvelope<PublicReport>>(`/public/reports/${encodeURIComponent(token)}`),
   goals: (workspaceId: number) => request<{ data: Goal[]; metrics: Record<string, string> }>(`/goals?${qs({ workspace_id: workspaceId })}`),
   addGoal: (workspaceId: number, input: { metric: string; target_value: number; deadline: string; note?: string }) => request<ApiEnvelope<Goal>>('/goals', { method: 'POST', body: JSON.stringify({ workspace_id: workspaceId, ...input }) }),
   removeGoal: (id: number) => request<{ deleted: boolean }>(`/goals/${id}`, { method: 'DELETE' }),
@@ -107,7 +129,7 @@ export const reasonMessages: Record<string, string> = {
   instagram_insights_unavailable: 'Meta belum menyediakan data untuk permintaan ini.',
   competitor_not_business_account: 'Akun tidak ditemukan atau bukan akun Business/Creator publik.',
   instagram_unavailable: 'Meta tidak dapat dihubungi. Coba lagi nanti.',
-  ai_not_configured: 'Ringkasan AI belum aktif. Admin server perlu mengisi ANTHROPIC_API_KEY di file .env.',
+  ai_not_configured: 'Fitur AI belum aktif. Admin server perlu mengisi ANTHROPIC_API_KEY di file .env.',
   ai_unavailable: 'Layanan AI sedang tidak tersedia. Coba lagi beberapa saat lagi.',
   ai_refused: 'AI tidak dapat membuat ringkasan untuk data ini.',
   not_enough_comments: 'Minimal 5 komentar publik pada periode ini dibutuhkan. Komentar masuk melalui webhook Instagram.',

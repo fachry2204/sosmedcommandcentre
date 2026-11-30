@@ -42,7 +42,11 @@ Unified workspace for monitoring and responding to social interactions across su
 - **Analisa caption**: engagement rate by caption length, questions, call-to-action, hashtag count and emoji.
 - **Suara Audiens** (AI): sentiment, recurring topics and questions, complaints and content ideas from public comments in the period. DMs are never sent and usernames are removed.
 
-API endpoints: `GET /api/v1/analytics/instagram/overview`, `POST /analytics/instagram/sync`, `GET /analytics/instagram/export`, `GET|POST /analytics/instagram/ai-reports|ai-summary|audience-voice`, `GET|POST|DELETE /goals`, `GET /alerts`, `POST /alerts/read`, `GET|POST /competitors`, `POST /competitors/refresh`, `DELETE /competitors/{id}`. All are workspace-scoped (`workspace_id`) and accept `since`/`until` or `all=1`.
+- **Draft konten**: suggested next best posting times (from the last 90 days) as one-click chips per draft, and an AI caption assistant that writes 3 options (hook, caption, CTA, hashtags) based on the account's best-performing captions and hashtags. Suggestions only; nothing is published.
+- **Saran balasan AI di Inbox**: three reply suggestions per comment/DM using the message, the post caption, recent DM history and the team's reply templates. Suggestions only fill the reply box; sending always needs a click. Sensitive cases are flagged as needing a human.
+- **Tautan laporan publik**: read-only, login-free report links (`/laporan/{token}`) for clients or management with 7/30/90-day rolling data and optional expiry. Only a hash of the token is stored, links can be revoked, and inbox content is never included.
+
+API endpoints: `GET /api/v1/analytics/instagram/overview`, `POST /analytics/instagram/sync`, `GET /analytics/instagram/export`, `GET|POST /analytics/instagram/ai-reports|ai-summary|audience-voice`, `GET|POST|DELETE /goals`, `GET /alerts`, `POST /alerts/read`, `POST /ai/captions`, `POST /inbox/{id}/suggest-reply`, `GET|POST|DELETE /shared-reports`, public `GET /public/reports/{token}`, `GET|POST /competitors`, `POST /competitors/refresh`, `DELETE /competitors/{id}`. All are workspace-scoped (`workspace_id`) and accept `since`/`until` or `all=1`.
 
 ## Data integrity and limitations
 
