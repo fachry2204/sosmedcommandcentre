@@ -24,14 +24,14 @@ final class InboxSyncController
         $account = $this->instagramAccount($request);
         if ($unavailable = $this->accountUnavailable($account)) return $unavailable;
 
-        $lock = Cache::lock('inbox-backfill:'.$account->id, 180);
-        if (!$lock->get()) return response()->json(['message' => 'Pengambilan untuk akun ini sedang berjalan.'], 409);
+        $lock = Cache::lock('inbox-backfill:'.$account->id, 130);
+        if (!$lock->get()) return response()->json(['message' => 'Sinkronisasi sedang berjalan. Tunggu sebentar, hasilnya akan muncul otomatis.', 'data' => ['reason' => 'in_progress']], 409);
 
         try {
             $result = $this->backfill->run($account);
         } catch (\Throwable $exception) {
             Log::warning('Inbox backfill failed', ['channel_account_id' => $account->id, 'message' => $exception->getMessage()]);
-            return response()->json(['data' => ['ok' => false, 'reason' => 'instagram_insights_unavailable']], 502);
+            return response()->json(['data' => ['ok' => false, 'reason' => 'instagram_unavailable']], 502);
         } finally {
             $lock->release();
         }

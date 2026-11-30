@@ -13,13 +13,13 @@ const members = ref<WorkspaceMember[]>([])
 const notes = ref<InboxNote[]>([])
 const noteDraft = ref('')
 const operatorStats = ref<Array<{ user_id: number | null; name: string; total: number; resolved: number }>>([])
-const inboxSummary = ref({ total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0 })
+const inboxSummary = ref({ total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0, awaiting_reply: 0, awaiting_reply_comments: 0, awaiting_reply_dms: 0, dm_window_closing: 0 })
 const showThreads = ref(false)
 const selectedThread = ref<InboxThread | null>(null)
 const selectedId = ref<number | null>(null)
 const page = ref(1)
 const lastPage = ref(1)
-const filter = ref<'all'|'comment'|'dm'|'unread'>('all')
+const filter = ref<'all'|'comment'|'dm'|'unread'|'awaiting'>('all')
 const search = ref('')
 const reply = ref('')
 const busy = ref(false)
@@ -30,7 +30,7 @@ const lastSyncedAt = ref<Date | null>(null)
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 const active = computed(() => items.value.find(item => item.id === selectedId.value) ?? items.value[0] ?? null)
 const visible = computed(() => items.value.filter(item => {
-  const matchesType = filter.value === 'all' || filter.value === 'unread' || item.type === filter.value
+  const matchesType = filter.value === 'all' || filter.value === 'unread' || filter.value === 'awaiting' || item.type === filter.value
   const matchesUnread = filter.value !== 'unread' || !item.is_read
   const q = search.value.trim().toLowerCase()
   return matchesType && matchesUnread && (!q || [item.sender_username, item.body].filter(Boolean).join(' ').toLowerCase().includes(q))
@@ -91,7 +91,8 @@ async function load(silent = false) {
   busy.value = true
   if (!silent) error.value = ''
   try {
-    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value })
+    // 'Belum dibalas' is queried on the server so items beyond the first page are included.
+    const result = await commandCenterApi.inbox(props.workspaceId, { per_page: 30, page: page.value, ...(filter.value === 'awaiting' ? { awaiting_reply: 1 } : {}) })
     items.value = result.data
     page.value = result.current_page
     lastPage.value = result.last_page
@@ -128,7 +129,7 @@ async function sendReply() {
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Balasan gagal dikirim.' }
   finally { sendingReply.value = false }
 }
-watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; inboxSummary.value = { total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0 }; void load(); void loadManagementData() })
+watch(() => props.workspaceId, () => { members.value = []; notes.value = []; operatorStats.value = []; inboxSummary.value = { total: 0, unread: 0, unread_comments: 0, unread_dms: 0, open: 0, pending: 0, resolved: 0, urgent: 0, unassigned: 0, awaiting_reply: 0, awaiting_reply_comments: 0, awaiting_reply_dms: 0, dm_window_closing: 0 }; void load(); void loadManagementData() })
 // AI reply suggestions: fill the reply box only; sending always needs a click.
 const suggestions = ref<Array<{ tone: string; text: string }>>([])
 const suggestNote = ref('')
@@ -145,6 +146,16 @@ async function suggest() {
   } catch (cause) { suggestNote.value = reasonText(errorReason(cause), cause instanceof Error ? cause.message : 'Gagal membuat saran balasan.') }
   finally { suggesting.value = false }
 }
+watch(filter, (next, prev) => { if (next === 'awaiting' || prev === 'awaiting') { page.value = 1; void load() } })
+// How long an item has been waiting for a reply; DMs must be answered within Meta's 24h window.
+function waiting(item: InboxItem): { text: string; urgent: boolean } | null {
+  if (item.status !== 'unanswered' || !item.occurred_at) return null
+  const hours = (Date.now() - new Date(item.occurred_at).getTime()) / 3_600_000
+  const text = hours < 1 ? `menunggu ${Math.max(1, Math.round(hours * 60))} mnt` : hours < 48 ? `menunggu ${Math.floor(hours)} jam` : `menunggu ${Math.floor(hours / 24)} hari`
+  if (item.type === 'dm' && hours >= 24) return { text: text + ' · lewat batas 24 jam DM', urgent: true }
+  if (item.type === 'dm' && hours >= 18) return { text: text + ' · batas 24 jam hampir habis', urgent: true }
+  return { text, urgent: hours >= 24 }
+}
 watch(() => active.value?.id, id => { suggestions.value = []; suggestNote.value = ''; suggestNeedsHuman.value = false; if (id) void loadNotes(id) })
 onMounted(() => {
   void load()
@@ -158,13 +169,15 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 <section class="live-inbox">
   <InboxSyncBar :workspace-id="workspaceId" @imported="load(); loadThreads(); loadManagementData()"/>
   <div class="live-inbox-stats">
+    <article class="awaiting-card" :class="{ on: filter==='awaiting' }" role="button" tabindex="0" @click="filter='awaiting'" @keyup.enter="filter='awaiting'"><span>Belum dibalas · klik untuk lihat</span><strong>{{ inboxSummary.awaiting_reply ?? 0 }}</strong><small>{{ inboxSummary.awaiting_reply_comments ?? 0 }} komentar · {{ inboxSummary.awaiting_reply_dms ?? 0 }} DM<template v-if="inboxSummary.dm_window_closing"> · <b>{{ inboxSummary.dm_window_closing }} DM hampir lewat 24 jam</b></template></small></article>
     <article><span>Belum dibaca · seluruh workspace</span><strong>{{ unreadCount }}</strong></article>
-    <article><span>Komentar belum dibaca · seluruh workspace</span><strong>{{ commentCount }}</strong></article>
-    <article><span>DM belum dibaca · seluruh workspace</span><strong>{{ dmCount }}</strong></article>
-    <article><span>Total interaksi · seluruh workspace</span><strong>{{ inboxSummary.total }}</strong></article>
+    <article><span>Komentar belum dibaca</span><strong>{{ commentCount }}</strong></article>
+    <article><span>DM belum dibaca</span><strong>{{ dmCount }}</strong></article>
+    <article><span>Total interaksi · periode</span><strong>{{ inboxSummary.total }}</strong></article>
   </div>
   <div class="live-inbox-toolbar">
     <div class="live-inbox-tabs"><button :class="{active:showThreads}" @click="showThreads=true; void loadThreads()">Percakapan DM</button><button :class="{active:!showThreads}" @click="showThreads=false">Semua interaksi</button>
+      <button :class="{active:filter==='awaiting'}" class="awaiting-filter" @click="filter='awaiting'">Belum dibalas <b v-if="inboxSummary.awaiting_reply">{{ inboxSummary.awaiting_reply }}</b></button>
       <button :class="{active:filter==='all'}" @click="filter='all'">Semua</button>
       <button :class="{active:filter==='comment'}" @click="filter='comment'">Komentar</button>
       <button :class="{active:filter==='dm'}" @click="filter='dm'">DM</button>
@@ -178,10 +191,10 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
       <label class="live-inbox-search"><Search/><input v-model="search" placeholder="Cari pengirim atau pesan"/></label>
       <button v-for="item in visible" :key="item.id" class="live-inbox-row" :class="{chosen:active?.id===item.id,unread:!item.is_read}" @click="select(item)">
         <span class="live-inbox-avatar">{{(item.sender_username || item.type).slice(0,2).toUpperCase()}}</span>
-        <span class="live-inbox-copy"><b>{{item.sender_username || 'Pengguna Instagram'}}</b><small>{{item.body || '(Pesan tanpa teks)'}}</small><em>{{item.type}} · {{item.occurred_at ? new Date(item.occurred_at).toLocaleString('id-ID') : 'Waktu tidak tersedia'}}</em></span>
+        <span class="live-inbox-copy"><b>{{item.sender_username || 'Pengguna Instagram'}}</b><small>{{item.body || '(Pesan tanpa teks)'}}</small><em>{{item.type === 'dm' ? 'DM' : 'Komentar'}} · {{item.occurred_at ? new Date(item.occurred_at).toLocaleString('id-ID') : 'Waktu tidak tersedia'}}</em><em v-if="waiting(item)" class="waiting" :class="{ urgent: waiting(item)!.urgent }">⏱ {{ waiting(item)!.text }}</em></span>
         <i v-if="!item.is_read"></i>
       </button>
-      <p v-if="!visible.length" class="live-inbox-empty">{{busy?'Memuat data...':'Belum ada interaksi untuk filter ini.'}}</p>
+      <p v-if="!visible.length" class="live-inbox-empty">{{busy?'Memuat data...':(filter==='awaiting'?'Semua komentar & DM sudah dibalas. 🎉':'Belum ada interaksi untuk filter ini.')}}</p>
       <div v-if="lastPage>1" class="live-inbox-pagination"><button @click="changePage(page-1)" :disabled="page<=1||busy">Sebelumnya</button><span>Halaman {{page}} / {{lastPage}}</span><button @click="changePage(page+1)" :disabled="page>=lastPage||busy">Berikutnya</button></div>
     </aside>
     <article class="live-inbox-detail" v-if="showThreads && selectedThread"><header><b>{{selectedThread.sender_username || 'Percakapan Instagram'}}</b><span>{{selectedThread.message_count}} pesan · {{selectedThread.unread_count}} belum dibaca</span></header><div class="thread-history"><div v-for="message in threadMessages" :key="message.id" class="thread-bubble" :class="{outbound:message.context?.direction==='outbound'}"><p>{{message.body}}</p><small>{{message.context?.direction==='outbound'?'Anda':'Pengguna'}} · {{message.occurred_at ? new Date(message.occurred_at).toLocaleString('id-ID') : ''}}</small></div><p v-if="!threadMessages.length" class="live-inbox-empty">Belum ada riwayat pesan.</p></div></article><article class="live-inbox-detail" v-else-if="!showThreads && active">
@@ -239,4 +252,10 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 .ai-suggest{display:grid;gap:6px;margin:10px 0}.ai-suggest>button:first-child{justify-self:start;background:#16202b;border:1px solid #ff922b;color:#ffcf9e;padding:7px 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.ai-suggest>button:first-child:disabled{opacity:.6}
 .ai-chip{display:grid;gap:3px;text-align:left;background:#111923;border:1px solid #293746;color:#e8edf4;padding:9px 11px;border-radius:9px;font:inherit;font-size:12px;cursor:pointer}.ai-chip:hover{border-color:#ff922b}.ai-chip em{font-style:normal;color:#ff9a35;font-size:10px;text-transform:uppercase;letter-spacing:.5px}
 .ai-warn{margin:0;padding:8px 10px;border-radius:8px;background:#2b1f14;color:#f8c77e;font-size:12px}.ai-suggest small{color:#8796a8;font-size:11px}
+.live-inbox-stats{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.awaiting-card{cursor:pointer;border-color:#7a4a1d!important;background:#1d150d!important}.awaiting-card.on{border-color:#ff922b!important}
+.awaiting-card strong{color:#ffb06b}.awaiting-card small{display:block;margin-top:6px;color:#b9c6d6;font-size:11px}.awaiting-card small b{color:#ff8b82}
+.awaiting-filter b{margin-left:6px;padding:1px 7px;border-radius:999px;background:#ff922b;color:#21150b;font-size:11px}
+.waiting{color:#f8c77e!important;font-style:normal}.waiting.urgent{color:#ff8b82!important;font-weight:700}
+@media (max-width:900px){.live-inbox-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.awaiting-card{grid-column:1/-1}}
 </style>

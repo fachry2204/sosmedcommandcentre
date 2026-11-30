@@ -124,4 +124,49 @@ final class InboxBackfillTest extends TestCase
         $this->assertNotNull($account->fresh()->metadata['inbox_backfill']['ran_at'] ?? null);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'ig-biz/media') && str_contains(urldecode($request->url()), 'limit=10'));
     }
+
+    public function test_failed_import_is_recorded_instead_of_staying_unknown(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $fail = true;
+        Http::fake(['graph.facebook.com/*' => function () use (&$fail) {
+            if ($fail) throw new \Illuminate\Http\Client\ConnectionException('timeout');
+            return Http::response(['data' => []]);
+        }]);
+
+        $this->actingAs($user)->postJson('/api/v1/inbox/backfill', ['workspace_id' => $workspace->id])->assertStatus(502);
+
+        $state = $account->fresh()->metadata['inbox_backfill'];
+        $this->assertTrue($state['finished']);
+        $this->assertTrue($state['failed']);
+        $this->assertNotNull($state['started_at']);
+
+        // The lock is released, so the next attempt is not blocked as "in progress".
+        $fail = false;
+        $this->actingAs($user)->postJson('/api/v1/inbox/backfill', ['workspace_id' => $workspace->id])->assertOk();
+        $this->assertFalse($account->fresh()->metadata['inbox_backfill']['failed']);
+    }
+
+    public function test_awaiting_reply_filter_and_counts(): void
+    {
+        [$user, $workspace, $account] = $this->setUpAccount();
+        $make = fn (string $id, string $type, string $status, string $workflow, int $hoursAgo, array $context = []) => InboxItem::create([
+            'workspace_id' => $workspace->id, 'channel_account_id' => $account->id, 'type' => $type, 'provider_item_id' => $id,
+            'sender_id' => 'fan', 'body' => $id, 'status' => $status, 'workflow_status' => $workflow, 'context' => $context, 'occurred_at' => now()->subHours($hoursAgo)]);
+        $make('old-comment', 'comment', 'unanswered', 'open', 40);
+        $make('new-dm', 'dm', 'unanswered', 'open', 2);
+        $make('closing-dm', 'dm', 'unanswered', 'open', 20);
+        $make('replied', 'comment', 'answered', 'open', 5);
+        $make('closed-spam', 'comment', 'unanswered', 'resolved', 3);
+        $make('my-reply', 'dm', 'unanswered', 'open', 1, ['direction' => 'outbound']);
+
+        $ids = collect($this->actingAs($user)->getJson('/api/v1/inbox?awaiting_reply=1&workspace_id='.$workspace->id)->assertOk()->json('data'))->pluck('provider_item_id')->all();
+        $this->assertSame(['old-comment', 'closing-dm', 'new-dm'], $ids);
+
+        $this->actingAs($user)->getJson('/api/v1/inbox/stats?workspace_id='.$workspace->id)->assertOk()
+            ->assertJsonPath('data.summary.awaiting_reply', 3)
+            ->assertJsonPath('data.summary.awaiting_reply_comments', 1)
+            ->assertJsonPath('data.summary.awaiting_reply_dms', 2)
+            ->assertJsonPath('data.summary.dm_window_closing', 1);
+    }
 }

@@ -66,6 +66,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/ai-settings', [AiSettingsController::class, 'show']);
         Route::put('/ai-settings', [AiSettingsController::class, 'update'])->middleware('throttle:10,1');
         Route::post('/ai-settings/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1');
+        Route::post('/ai-settings/models', [AiSettingsController::class, 'models'])->middleware('throttle:10,1');
         Route::post('/ai/captions', [AiAssistController::class, 'captions'])->middleware('throttle:10,1');
         Route::post('/inbox/{item}/suggest-reply', [AiAssistController::class, 'suggestReply'])->middleware('throttle:20,1');
         Route::get('/digest', [DigestController::class, 'show']);

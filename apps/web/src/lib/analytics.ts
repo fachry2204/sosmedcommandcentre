@@ -144,6 +144,7 @@ export const reasonMessages: Record<string, string> = {
   ai_rate_limited: 'Batas pemakaian/kuota penyedia AI tercapai. Coba lagi nanti atau cek kuota di console penyedia.',
   ai_billing: 'Saldo atau penagihan di akun penyedia AI bermasalah.',
   ai_empty_response: 'AI tidak mengembalikan jawaban. Coba lagi.',
+  instagram_messages_access_disabled: 'Meta menolak akses DM. Di aplikasi Instagram akun ini buka Pengaturan → Privasi → Pesan → Alat yang terhubung, aktifkan "Izinkan akses ke pesan", lalu sinkronkan lagi.',
   not_enough_comments: 'Minimal 5 komentar publik pada periode ini dibutuhkan. Komentar masuk melalui webhook Instagram.',
 }
 

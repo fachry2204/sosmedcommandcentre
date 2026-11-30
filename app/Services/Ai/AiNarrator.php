@@ -87,6 +87,33 @@ PROMPT;
         return $this->settings()['model'];
     }
 
+    /**
+     * Text-generation models available to a Gemini API key (as reported by Google),
+     * so the user picks from what their key — including the free tier — can use.
+     *
+     * @return list<array{id:string, name:string, description:?string}>
+     */
+    public function geminiModels(?string $apiKey = null): array
+    {
+        $key = $apiKey ?: (string) ($this->settings()['provider'] === 'gemini' ? $this->settings()['api_key'] : '');
+        if ($key === '') throw new \RuntimeException('ai_not_configured');
+
+        $response = Http::acceptJson()->timeout(20)->withHeaders(['x-goog-api-key' => $key])
+            ->get('https://generativelanguage.googleapis.com/v1beta/models', ['pageSize' => 1000]);
+        if ($response->failed()) throw new \RuntimeException($this->statusReason($response->status()));
+
+        return collect((array) $response->json('models', []))
+            ->filter(fn ($m) => in_array('generateContent', (array) ($m['supportedGenerationMethods'] ?? []), true)
+                && str_contains((string) ($m['name'] ?? ''), 'gemini')
+                && !preg_match('/(embedding|tts|image|audio|live)/i', (string) ($m['name'] ?? '')))
+            ->map(fn ($m) => [
+                'id' => preg_replace('#^models/#', '', (string) $m['name']),
+                'name' => (string) ($m['displayName'] ?? $m['name']),
+                'description' => isset($m['description']) ? mb_substr((string) $m['description'], 0, 160) : null,
+            ])
+            ->unique('id')->sortBy('id')->values()->all();
+    }
+
     /** Minimal request used by the "Tes koneksi" button. */
     public function ping(): string
     {
