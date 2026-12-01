@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\SharedReportController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\TrendController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
+use App\Http\Controllers\Api\V1\WorkspaceMemberController;
 use App\Http\Controllers\Api\V1\WorkspaceSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,6 +50,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/workspaces', [WorkspaceController::class, 'store'])->name('api.v1.workspaces.store');
         Route::patch('/workspaces/{workspace}', [WorkspaceController::class, 'update']);
         Route::delete('/workspaces/{workspace}', [WorkspaceController::class, 'destroy'])->middleware('throttle:5,1');
+        Route::get('/workspaces/{workspace}/members', [WorkspaceMemberController::class, 'index']);
+        Route::post('/workspaces/{workspace}/members', [WorkspaceMemberController::class, 'store'])->middleware('throttle:20,1');
+        Route::patch('/workspaces/{workspace}/members/{user}', [WorkspaceMemberController::class, 'updateRole']);
+        Route::delete('/workspaces/{workspace}/members/{user}', [WorkspaceMemberController::class, 'destroy']);
         Route::get('/channels', [ChannelAccountController::class, 'index']);
         Route::get('/insights/instagram', [InstagramInsightsController::class, 'show']);
         Route::get('/instagram/audience', [InstagramAudienceController::class, 'audience']);
