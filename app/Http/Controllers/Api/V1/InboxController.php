@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\InboxItem;
+use App\Models\InstagramMediaMetric;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ final class InboxController
             ->with('channelAccount:id,provider,username,display_name')
             ->when($awaiting, fn ($query) => $query->orderBy('occurred_at'), fn ($query) => $query->orderByDesc('occurred_at'))
             ->paginate($data['per_page'] ?? 30);
+        $this->attachPosts($items->getCollection());
 
         return response()->json($items);
     }
@@ -184,4 +186,35 @@ final class InboxController
         return response()->json($messages);
     }
 
+
+    /**
+     * Comments carry the Instagram media id they were left on. Attach the synced post
+     * (caption, permalink, thumbnail) so the team knows which content a comment belongs to.
+     *
+     * @param  \Illuminate\Support\Collection<int, InboxItem>  $items
+     */
+    private function attachPosts(\Illuminate\Support\Collection $items): void
+    {
+        $wanted = $items->filter(fn (InboxItem $item) => $item->type === 'comment' && !empty($item->context['media_id']));
+        if ($wanted->isEmpty()) {
+            return;
+        }
+
+        $posts = InstagramMediaMetric::query()
+            ->whereIn('channel_account_id', $wanted->pluck('channel_account_id')->unique())
+            ->whereIn('media_id', $wanted->map(fn (InboxItem $item) => (string) $item->context['media_id'])->unique()->values())
+            ->get(['channel_account_id', 'media_id', 'caption', 'permalink', 'thumbnail_url', 'posted_at'])
+            ->keyBy(fn (InstagramMediaMetric $post) => $post->channel_account_id.':'.$post->media_id);
+
+        foreach ($wanted as $item) {
+            $post = $posts->get($item->channel_account_id.':'.$item->context['media_id']);
+            $item->setAttribute('post', $post ? [
+                'media_id' => $post->media_id,
+                'caption' => $post->caption,
+                'permalink' => $post->permalink,
+                'thumbnail_url' => $post->thumbnail_url,
+                'posted_at' => $post->posted_at?->toIso8601String(),
+            ] : null);
+        }
+    }
 }

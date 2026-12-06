@@ -62,6 +62,12 @@ async function saveManagement(field: 'assigned_to' | 'priority' | 'workflow_stat
     notice.value = 'Pengaturan percakapan berhasil disimpan.'
   } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Gagal menyimpan pengaturan percakapan.' }
 }
+async function toggleNoReply() {
+  if (!active.value) return
+  const next = active.value.workflow_status === 'no_reply' ? 'open' : 'no_reply'
+  await saveManagement('workflow_status', next)
+  if (filter.value === 'awaiting') void load()
+}
 async function addNote() {
   if (!active.value || !props.workspaceId || !noteDraft.value.trim()) return
   try {
@@ -200,6 +206,22 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
     <article class="live-inbox-detail" v-if="showThreads && selectedThread"><header><b>{{selectedThread.sender_username || 'Percakapan Instagram'}}</b><span>{{selectedThread.message_count}} pesan · {{selectedThread.unread_count}} belum dibaca</span></header><div class="thread-history"><div v-for="message in threadMessages" :key="message.id" class="thread-bubble" :class="{outbound:message.context?.direction==='outbound'}"><p>{{message.body}}</p><small>{{message.context?.direction==='outbound'?'Anda':'Pengguna'}} · {{message.occurred_at ? new Date(message.occurred_at).toLocaleString('id-ID') : ''}}</small></div><p v-if="!threadMessages.length" class="live-inbox-empty">Belum ada riwayat pesan.</p></div></article><article class="live-inbox-detail" v-else-if="!showThreads && active">
       <header><b>{{active.sender_username || 'Pengguna Instagram'}}</b><span>{{active.type}} · {{active.status}}</span></header>
       <p class="live-inbox-message">{{active.body || '(Pesan tanpa teks)'}}</p>
+      <div v-if="active.type==='comment'" class="inbox-post">
+        <img v-if="active.post?.thumbnail_url" :src="active.post.thumbnail_url" alt="" loading="lazy"/>
+        <div>
+          <b>Komentar pada postingan</b>
+          <p v-if="active.post">{{ (active.post.caption || '(tanpa caption)').slice(0, 160) }}</p>
+          <p v-else class="muted">Postingan ini belum tersinkron ke aplikasi{{ active.context?.media_id ? ' (ID ' + active.context.media_id + ')' : '' }}.</p>
+          <small v-if="active.post?.posted_at">Diposting {{ new Date(active.post.posted_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }}</small>
+          <a v-if="active.post?.permalink" :href="active.post.permalink" target="_blank" rel="noopener noreferrer">Buka postingan di Instagram ↗</a>
+        </div>
+      </div>
+      <div class="no-reply-action">
+        <button type="button" :class="{ on: active.workflow_status === 'no_reply' }" :disabled="busy" @click="toggleNoReply">
+          {{ active.workflow_status === 'no_reply' ? '↺ Batalkan tanda tidak perlu dibalas' : '✓ Tandai tidak perlu dibalas' }}
+        </button>
+        <small>{{ active.workflow_status === 'no_reply' ? 'Tidak dihitung sebagai belum dibalas.' : 'Komentar ini tidak dihitung sebagai belum dibalas.' }}</small>
+      </div>
       <section class="conversation-management">
         <h4>Penanganan percakapan</h4>
         <div class="management-fields">
@@ -215,7 +237,7 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
           </label>
           <label>Status penanganan
             <select :value="active.workflow_status || 'open'" @change="saveManagement('workflow_status', ($event.target as HTMLSelectElement).value)">
-              <option value="open">Open</option><option value="pending">Pending</option><option value="resolved">Resolved</option>
+              <option value="open">Open</option><option value="pending">Pending</option><option value="resolved">Resolved</option><option value="no_reply">Tidak perlu dibalas</option>
             </select>
           </label>
         </div>
@@ -253,6 +275,14 @@ onUnmounted(() => { if (refreshTimer) clearInterval(refreshTimer) })
 .ai-chip{display:grid;gap:3px;text-align:left;background:#111923;border:1px solid #293746;color:#e8edf4;padding:9px 11px;border-radius:9px;font:inherit;font-size:12px;cursor:pointer}.ai-chip:hover{border-color:#ff922b}.ai-chip em{font-style:normal;color:#ff9a35;font-size:10px;text-transform:uppercase;letter-spacing:.5px}
 .ai-warn{margin:0;padding:8px 10px;border-radius:8px;background:#2b1f14;color:#f8c77e;font-size:12px}.ai-suggest small{color:#8796a8;font-size:11px}
 .live-inbox-stats{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.inbox-post{display:flex;gap:12px;align-items:flex-start;margin:10px 0;padding:10px;border:1px solid #3a2c20;border-radius:10px;background:#1b1510}
+.inbox-post img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}
+.inbox-post div{display:grid;gap:4px;font-size:12px}.inbox-post p{margin:0;color:#e6d8c8}.inbox-post small{color:#9c8e80}
+.inbox-post a{color:#ffcf9e;text-decoration:none}.inbox-post a:hover{text-decoration:underline}
+.no-reply-action{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}.no-reply-action small{color:#9c8e80;font-size:11px}
+.no-reply-action button{background:#251c15;border:1px solid #60442b;color:#f8e9da;border-radius:8px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}
+.no-reply-action button.on{background:#163626;border-color:#2c6b4a;color:#8be3b0}
+.no-reply-action button:disabled{opacity:.5;cursor:not-allowed}
 .awaiting-card{cursor:pointer;border-color:#7a4a1d!important;background:#1d150d!important}.awaiting-card.on{border-color:#ff922b!important}
 .awaiting-card strong{color:#ffb06b}.awaiting-card small{display:block;margin-top:6px;color:#b9c6d6;font-size:11px}.awaiting-card small b{color:#ff8b82}
 .awaiting-filter b{margin-left:6px;padding:1px 7px;border-radius:999px;background:#ff922b;color:#21150b;font-size:11px}
