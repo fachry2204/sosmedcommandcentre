@@ -10,9 +10,15 @@ const tab = ref<'popular' | 'latest'>('popular')
 const category = ref<string>('all')
 let timer: ReturnType<typeof setInterval> | undefined
 
+// Filter and sort the full list on the client: category first, then popular (most outlets) or latest (by date).
 const items = computed<NewsItem[]>(() => {
-  const list = digest.value ? digest.value[tab.value] : []
-  return category.value === 'all' ? list : list.filter(i => i.category_key === category.value)
+  const all = digest.value?.items ?? []
+  const filtered = category.value === 'all' ? all : all.filter(i => i.category_key === category.value)
+  const byDate = (a: NewsItem, b: NewsItem) => (b.published_at ?? '').localeCompare(a.published_at ?? '')
+  const sorted = tab.value === 'popular'
+    ? [...filtered].sort((a, b) => b.coverage - a.coverage || byDate(a, b))
+    : [...filtered].sort(byDate)
+  return sorted.slice(0, 30)
 })
 const ago = (iso: string | null) => {
   if (!iso) return ''

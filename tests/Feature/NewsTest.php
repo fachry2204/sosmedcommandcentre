@@ -65,6 +65,9 @@ XML;
         $this->assertSame('Antara', $data['latest'][1]['source']);
         $this->assertSame(['Hiburan', 'Nasional'], collect($data['categories'])->pluck('label')->sort()->values()->all());
         $this->assertCount(2, $data['categories']);
+        // The full list (used for category filters) includes every story, not just the top lists.
+        $this->assertCount(2, $data['items']);
+        $this->assertSame(['Hiburan', 'Nasional'], collect($data['items'])->pluck('category')->sort()->values()->all());
     }
 
     public function test_news_outage_is_reported_and_not_cached(): void

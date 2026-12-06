@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  */
 final class NewsService
 {
-    private const CACHE_KEY = 'news-digest-v2';
+    private const CACHE_KEY = 'news-digest-v3';
     private const STOPWORDS = ['yang', 'untuk', 'dengan', 'dari', 'dalam', 'akan', 'juga', 'saja', 'atau', 'sudah', 'belum', 'tidak', 'ini', 'itu', 'ada', 'pada', 'oleh', 'kata', 'the', 'and', 'for', 'dan', 'di', 'ke'];
 
     /** @return array<string,mixed> */
@@ -55,7 +55,7 @@ final class NewsService
         $now = now()->toIso8601String();
         if ($items === []) {
             return ['status' => 'error', 'reason' => 'news_unavailable', 'updated_at' => $now, 'failed_feeds' => $failed,
-                'sources' => [], 'latest' => [], 'popular' => [], 'categories' => []];
+                'sources' => [], 'items' => [], 'latest' => [], 'popular' => [], 'categories' => []];
         }
 
         $stories = $this->cluster($items);
@@ -70,8 +70,10 @@ final class NewsService
             'published_at' => $s['at']?->toIso8601String(),
         ];
 
-        $latest = collect($stories)->sortByDesc(fn ($s) => $s['at']?->timestamp ?? 0)->take(20)->map($serialize)->values()->all();
-        $popular = collect($stories)->sortByDesc(fn ($s) => [count($s['outlets']), $s['at']?->timestamp ?? 0])->take(10)->map($serialize)->values()->all();
+        // Every story is sent (newest first) so the client can filter by category and sort by date or popularity.
+        $items = collect($stories)->sortByDesc(fn ($s) => $s['at']?->timestamp ?? 0)->take(300)->map($serialize)->values()->all();
+        $latest = array_slice($items, 0, 20);
+        $popular = collect($items)->sortByDesc(fn ($s) => [$s['coverage'], $s['published_at'] ?? ''])->take(10)->values()->all();
         $categories = collect($stories)->groupBy('category_key')->map(fn ($group) => [
             'key' => $group->first()['category_key'],
             'label' => $group->first()['category'],
@@ -81,7 +83,7 @@ final class NewsService
         return [
             'status' => 'ok', 'reason' => null, 'updated_at' => $now, 'failed_feeds' => $failed,
             'sources' => collect((array) config('news.sources', []))->pluck('outlet')->unique()->values()->all(),
-            'latest' => $latest, 'popular' => $popular, 'categories' => $categories,
+            'items' => $items, 'latest' => $latest, 'popular' => $popular, 'categories' => $categories,
         ];
     }
 
