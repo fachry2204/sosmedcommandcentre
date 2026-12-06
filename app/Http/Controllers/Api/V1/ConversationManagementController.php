@@ -41,7 +41,7 @@ final class ConversationManagementController
             'workspace_id' => ['required', 'integer'],
             'assigned_to' => ['sometimes', 'nullable', 'integer'],
             'priority' => ['sometimes', 'in:normal,important,urgent'],
-            'workflow_status' => ['sometimes', 'in:open,pending,resolved'],
+            'workflow_status' => ['sometimes', 'in:open,pending,resolved,no_reply'],
         ]);
         $workspaceId = (int) $data['workspace_id'];
         $this->authorizeWorkspace($request, $workspaceId);

@@ -14,11 +14,12 @@ final class InboxItem extends Model
         return ['context' => 'array', 'raw_payload' => 'array', 'is_read' => 'boolean', 'occurred_at' => 'immutable_datetime', 'replied_at' => 'immutable_datetime'];
     }
 
-    /** Inbound comments/DMs that nobody has replied to and that are not closed. */
+    /** Inbound comments/DMs that nobody has replied to and that still need a reply. */
     public function scopeAwaitingReply(\Illuminate\Database\Eloquent\Builder $query): void
     {
         $query->where('status', 'unanswered')
-            ->where(fn ($q) => $q->whereNull('workflow_status')->orWhere('workflow_status', '!=', 'resolved'))
+            // "resolved" and "no_reply" (tidak perlu dibalas) both leave the backlog.
+            ->where(fn ($q) => $q->whereNull('workflow_status')->orWhereNotIn('workflow_status', ['resolved', 'no_reply']))
             ->where(fn ($q) => $q->whereNull('context->direction')->orWhere('context->direction', '!=', 'outbound'));
     }
 

@@ -21,7 +21,9 @@ export type InstagramInsightResponse = { available: boolean; reason: string | nu
 export type InboxThread = { thread_id: string; channel_account_id: number; sender_id: string; sender_username: string | null; last_message_at: string | null; message_count: number; unread_count: number; latest_message: InboxItem | null }
 export type WorkspaceMember = { id: number; name: string; email: string; role: string }
 export type InboxNote = { id: number; body: string; created_at: string; user_id: number; user_name: string }
-export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; assigned_to?: number | null; assignee?: { id: number; name: string; email: string } | null; priority?: 'normal' | 'important' | 'urgent'; workflow_status?: 'open' | 'pending' | 'resolved'; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null }
+export type InboxItem = { id: number; workspace_id: number; channel_account_id: number; assigned_to?: number | null; assignee?: { id: number; name: string; email: string } | null; priority?: 'normal' | 'important' | 'urgent'; workflow_status?: 'open' | 'pending' | 'resolved' | 'no_reply'; type: 'comment' | 'dm' | 'mention'; sender_username: string | null; body: string | null; status: string; is_read: boolean; occurred_at: string | null; context?: Record<string, unknown> | null; post?: InboxPost | null }
+
+export type InboxPost = { media_id: string; caption: string | null; permalink: string | null; thumbnail_url: string | null; posted_at: string | null }
 
 export type ActionItem = { id: number; type: 'comment' | 'dm'; sender: string; body: string; occurred_at: string | null; hours_waiting: number | null; dm_urgent: boolean; account: string | null }
 export type ActionCenter = { comments: number; dms: number; dm_closing: number; dm_expired: number; dm_urgent: number; comments_over_day: number; items: ActionItem[] }
